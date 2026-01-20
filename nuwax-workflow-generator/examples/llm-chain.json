@@ -1,0 +1,132 @@
+{
+  "metadata": {
+    "name": "LLM 链式处理",
+    "description": "多轮 LLM 调用，实现复杂任务的分步处理"
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "name": "开始",
+      "description": "接收任务描述",
+      "type": "Start",
+      "shape": "general-Node",
+      "nextNodeIds": [2],
+      "nodeConfig": {
+        "inputArgs": [
+          {
+            "key": "task",
+            "name": "任务描述",
+            "dataType": "String",
+            "require": true
+          }
+        ],
+        "extension": { "x": 100, "y": 200 }
+      }
+    },
+    {
+      "id": 2,
+      "name": "任务分析",
+      "description": "分析任务，拆解为子任务",
+      "type": "LLM",
+      "shape": "general-Node",
+      "nextNodeIds": [3],
+      "nodeConfig": {
+        "outputArgs": [
+          {
+            "key": "text",
+            "name": "text",
+            "dataType": "String",
+            "systemVariable": true,
+            "description": "任务分析结果"
+          }
+        ],
+        "extension": { "x": 350, "y": 200 }
+      }
+    },
+    {
+      "id": 3,
+      "name": "执行任务",
+      "description": "根据分析结果执行具体操作",
+      "type": "LLM",
+      "shape": "general-Node",
+      "nextNodeIds": [4],
+      "nodeConfig": {
+        "outputArgs": [
+          {
+            "key": "text",
+            "name": "text",
+            "dataType": "String",
+            "systemVariable": true,
+            "description": "执行结果"
+          }
+        ],
+        "extension": { "x": 600, "y": 200 }
+      }
+    },
+    {
+      "id": 4,
+      "name": "质量检查",
+      "description": "检查执行结果是否符合要求",
+      "type": "LLM",
+      "shape": "general-Node",
+      "nextNodeIds": [5],
+      "nodeConfig": {
+        "outputArgs": [
+          {
+            "key": "text",
+            "name": "text",
+            "dataType": "String",
+            "systemVariable": true,
+            "description": "检查反馈"
+          }
+        ],
+        "extension": { "x": 850, "y": 200 }
+      }
+    },
+    {
+      "id": 5,
+      "name": "结果总结",
+      "description": "整合所有结果，生成最终输出",
+      "type": "LLM",
+      "shape": "general-Node",
+      "nextNodeIds": [6],
+      "nodeConfig": {
+        "outputArgs": [
+          {
+            "key": "text",
+            "name": "text",
+            "dataType": "String",
+            "systemVariable": true,
+            "description": "最终总结"
+          }
+        ],
+        "extension": { "x": 1100, "y": 200 }
+      }
+    },
+    {
+      "id": 6,
+      "name": "结束",
+      "description": "返回最终结果",
+      "type": "End",
+      "shape": "general-Node",
+      "nextNodeIds": [],
+      "nodeConfig": {
+        "outputArgs": [
+          {
+            "key": "result",
+            "name": "任务结果",
+            "dataType": "String"
+          }
+        ],
+        "extension": { "x": 1350, "y": 200 }
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e1-2", "source": 1, "target": 2 },
+    { "id": "e2-3", "source": 2, "target": 3 },
+    { "id": "e3-4", "source": 3, "target": 4 },
+    { "id": "e4-5", "source": 4, "target": 5 },
+    { "id": "e5-6", "source": 5, "target": 6 }
+  ]
+}

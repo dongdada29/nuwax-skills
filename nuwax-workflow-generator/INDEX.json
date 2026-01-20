@@ -1,0 +1,26 @@
+[
+  {
+    "path": "SKILL.md",
+    "description": "主技能文件，指导如何生成 Nuwax 工作流"
+  },
+  {
+    "path": "references/node-catalog.md",
+    "description": "26种节点类型详细目录"
+  },
+  {
+    "path": "references/workflow-patterns.md",
+    "description": "7种常见工作流模式"
+  },
+  {
+    "path": "references/data-structures.md",
+    "description": "数据结构定义 (WorkflowDataV3)"
+  },
+  {
+    "path": "references/api-integration.md",
+    "description": "API 集成与预览文档"
+  },
+  {
+    "path": "examples/customer-service.json",
+    "description": "示例：智能客服"
+  }
+]

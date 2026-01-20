@@ -1,0 +1,130 @@
+{
+  "metadata": {
+    "name": "数据处理管道",
+    "description": "文档提取 → 文本处理 → 变量存储的数据处理流程"
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "name": "开始",
+      "description": "接收文档文件",
+      "type": "Start",
+      "shape": "general-Node",
+      "nextNodeIds": [2],
+      "nodeConfig": {
+        "inputArgs": [
+          {
+            "key": "document",
+            "name": "文档文件",
+            "dataType": "File",
+            "require": true
+          }
+        ],
+        "extension": { "x": 100, "y": 200 }
+      }
+    },
+    {
+      "id": 2,
+      "name": "文档提取",
+      "description": "从上传的文档中提取文本内容",
+      "type": "DocumentExtraction",
+      "shape": "general-Node",
+      "nextNodeIds": [3],
+      "nodeConfig": {
+        "outputArgs": [
+          {
+            "key": "content",
+            "name": "content",
+            "dataType": "String",
+            "systemVariable": true,
+            "description": "提取的文档内容"
+          }
+        ],
+        "extension": { "x": 350, "y": 200 }
+      }
+    },
+    {
+      "id": 3,
+      "name": "文本处理",
+      "description": "清洗和格式化文本",
+      "type": "TextProcessing",
+      "shape": "general-Node",
+      "nextNodeIds": [4],
+      "nodeConfig": {
+        "inputArgs": [],
+        "outputArgs": [],
+        "extension": { "x": 600, "y": 200 }
+      }
+    },
+    {
+      "id": 4,
+      "name": "AI 摘要",
+      "description": "使用 LLM 生成文档摘要",
+      "type": "LLM",
+      "shape": "general-Node",
+      "nextNodeIds": [5],
+      "nodeConfig": {
+        "outputArgs": [
+          {
+            "key": "text",
+            "name": "text",
+            "dataType": "String",
+            "systemVariable": true
+          }
+        ],
+        "extension": { "x": 850, "y": 200 }
+      }
+    },
+    {
+      "id": 5,
+      "name": "保存结果",
+      "description": "将处理结果存储到变量",
+      "type": "Variable",
+      "shape": "general-Node",
+      "nextNodeIds": [6],
+      "nodeConfig": {
+        "configType": "SET_VARIABLE",
+        "inputArgs": [],
+        "outputArgs": [
+          {
+            "key": "isSuccess",
+            "name": "isSuccess",
+            "dataType": "Boolean",
+            "systemVariable": true
+          }
+        ],
+        "extension": { "x": 1100, "y": 200 }
+      }
+    },
+    {
+      "id": 6,
+      "name": "结束",
+      "description": "返回处理结果",
+      "type": "End",
+      "shape": "general-Node",
+      "nextNodeIds": [],
+      "nodeConfig": {
+        "outputArgs": [
+          {
+            "key": "summary",
+            "name": "文档摘要",
+            "dataType": "String"
+          },
+          {
+            "key": "success",
+            "name": "处理状态",
+            "dataType": "Boolean"
+          }
+        ],
+        "extension": { "x": 1350, "y": 200 }
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e1-2", "source": 1, "target": 2 },
+    { "id": "e2-3", "source": 2, "target": 3 },
+    { "id": "e3-4", "source": 3, "target": 4 },
+    { "id": "e4-5", "source": 4, "target": 5 },
+    { "id": "e5-6", "source": 5, "target": 6 }
+  ]
+}

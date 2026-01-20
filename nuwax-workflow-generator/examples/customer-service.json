@@ -1,0 +1,175 @@
+{
+  "metadata": {
+    "name": "智能客服问答",
+    "description": "基于知识库的智能客服工作流，支持意图识别和多轮对话"
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "name": "开始",
+      "description": "接收用户咨询",
+      "type": "Start",
+      "shape": "general-Node",
+      "nextNodeIds": [2],
+      "nodeConfig": {
+        "inputArgs": [
+          {
+            "key": "user_message",
+            "name": "用户消息",
+            "dataType": "String",
+            "require": true,
+            "description": "用户输入的咨询内容"
+          }
+        ],
+        "extension": { "x": 100, "y": 200 }
+      }
+    },
+    {
+      "id": 2,
+      "name": "意图识别",
+      "description": "识别用户咨询的意图类型",
+      "type": "IntentRecognition",
+      "shape": "general-Node",
+      "nextNodeIds": [],
+      "nodeConfig": {
+        "intentConfigs": [
+          {
+            "uuid": "intent-consult",
+            "intent": "产品咨询",
+            "description": "用户想了解产品信息",
+            "nextNodeIds": [3]
+          },
+          {
+            "uuid": "intent-complaint",
+            "intent": "投诉建议",
+            "description": "用户有投诉或建议",
+            "nextNodeIds": [4]
+          },
+          {
+            "uuid": "intent-other",
+            "intent": "其他问题",
+            "description": "其他类型的咨询",
+            "nextNodeIds": [5]
+          }
+        ],
+        "outputArgs": [
+          {
+            "key": "matchedIntent",
+            "name": "matchedIntent",
+            "dataType": "String",
+            "systemVariable": true
+          }
+        ],
+        "extension": { "x": 350, "y": 200 }
+      }
+    },
+    {
+      "id": 3,
+      "name": "知识库检索",
+      "description": "从产品知识库检索相关信息",
+      "type": "Knowledge",
+      "shape": "general-Node",
+      "nextNodeIds": [6],
+      "nodeConfig": {
+        "knowledgeBaseConfigs": [],
+        "searchStrategy": "MIXED",
+        "maxRecallCount": 5,
+        "matchingDegree": 0.5,
+        "outputArgs": [
+          {
+            "key": "result",
+            "name": "result",
+            "dataType": "Array_String",
+            "systemVariable": true
+          }
+        ],
+        "extension": { "x": 600, "y": 100 }
+      }
+    },
+    {
+      "id": 4,
+      "name": "投诉处理",
+      "description": "处理用户投诉，生成同理心回复",
+      "type": "LLM",
+      "shape": "general-Node",
+      "nextNodeIds": [7],
+      "nodeConfig": {
+        "outputArgs": [
+          {
+            "key": "text",
+            "name": "text",
+            "dataType": "String",
+            "systemVariable": true
+          }
+        ],
+        "extension": { "x": 600, "y": 200 }
+      }
+    },
+    {
+      "id": 5,
+      "name": "通用回复",
+      "description": "处理其他问题",
+      "type": "LLM",
+      "shape": "general-Node",
+      "nextNodeIds": [7],
+      "nodeConfig": {
+        "outputArgs": [
+          {
+            "key": "text",
+            "name": "text",
+            "dataType": "String",
+            "systemVariable": true
+          }
+        ],
+        "extension": { "x": 600, "y": 300 }
+      }
+    },
+    {
+      "id": 6,
+      "name": "智能问答",
+      "description": "基于知识库内容生成回答",
+      "type": "LLM",
+      "shape": "general-Node",
+      "nextNodeIds": [7],
+      "nodeConfig": {
+        "outputArgs": [
+          {
+            "key": "text",
+            "name": "text",
+            "dataType": "String",
+            "systemVariable": true
+          }
+        ],
+        "extension": { "x": 850, "y": 100 }
+      }
+    },
+    {
+      "id": 7,
+      "name": "结束",
+      "description": "返回客服回复",
+      "type": "End",
+      "shape": "general-Node",
+      "nextNodeIds": [],
+      "nodeConfig": {
+        "outputArgs": [
+          {
+            "key": "reply",
+            "name": "客服回复",
+            "dataType": "String"
+          }
+        ],
+        "extension": { "x": 1100, "y": 200 }
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e1-2", "source": 1, "target": 2 },
+    { "id": "e2-3", "source": 2, "target": 3, "sourcePort": "intent-consult" },
+    { "id": "e2-4", "source": 2, "target": 4, "sourcePort": "intent-complaint" },
+    { "id": "e2-5", "source": 2, "target": 5, "sourcePort": "intent-other" },
+    { "id": "e3-6", "source": 3, "target": 6 },
+    { "id": "e4-7", "source": 4, "target": 7 },
+    { "id": "e5-7", "source": 5, "target": 7 },
+    { "id": "e6-7", "source": 6, "target": 7 }
+  ]
+}
