@@ -66,21 +66,41 @@ allowed-tools: Read, Write, Edit, Glob, Grep
 3. 分支节点（Condition/IntentRecognition）需要为每个分支设置不同的 `nextNodeIds`
 4. 循环节点（Loop）需要包含 `LoopStart` 和 `LoopEnd` 内部节点
 
-### Step 4: 生成配置
+### Step 4: 交互式构建协议 (Interactive Building Protocol)
 
-使用 `WorkflowDataV3` 格式输出：
+> [!IMPORTANT]
+> **关键规则**: 不要直接生成静态 JSON！必须通过调用 API 构建工作流，以确保数据一致性。
+> **Environment**: 执行环境为用户的浏览器 (Browser Console / Fetch)。
 
-```json
-{
-  "workflowId": 0,
-  "nodes": [...],
-  "edges": [...],
-  "metadata": {
-    "name": "工作流名称",
-    "description": "工作流描述"
-  }
-}
-```
+**执行步骤**:
+
+1.  **初始化 (Initialize)**
+    - 调用 `apiAddWorkflow` 创建新工作流，获取 `workflowId`。
+    - 调用 `getDetails(workflowId)` 获取初始的 `Start` 和 `End` 节点（系统自动创建）。
+
+2.  **逐个添加节点 (Iterative Build)**
+    - 对每个需要的中间节点：
+      - 构造 `apiAddNodeV3` 请求参数 (`IAddNode`)。
+      - **执行** `POST /api/workflow/node/add` 接口。
+      - **获取响应**：必须使用接口返回的 `id` 和默认配置。
+      - **更新本地模型**：将返回的节点数据合并到你的本地 `WorkflowDataV3` 对象中。
+
+3.  **建立连接 (Connect & Configure)**
+    - 使用步骤 2 中获取的**真实节点 ID**。
+    - 在本地更新 `nextNodeIds` 和节点配置 (`nodeConfig`)。
+    - 确保 `Start` 节点连接到第一个业务节点，最后一个业务节点连接到 `End`。
+
+4.  **全量保存 (Full Save)**
+    - 构造完整的 `WorkflowDataV3` 对象。
+    - **执行** `POST /api/workflow/save` 接口进行全量更新。
+
+### Step 5: 试运行 (Test Run)
+
+1.  **触发测试**
+    - 构造 `ITestRun` 参数。
+    - **执行** `POST /api/workflow/test/execute` (或使用 SSE 连接)。
+2.  **验证结果**
+    - 检查输出是否符合预期。
 
 ---
 

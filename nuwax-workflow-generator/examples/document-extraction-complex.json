@@ -1,0 +1,162 @@
+{
+  "id": 1002,
+  "name": "文档内容提取_11_2",
+  "description": "智能文档处理流：根据文件类型（PDF/其他）自动分流。PDF走专用OCR提取与代码预处理链路，其他文档走通用提取链路，最后统一合并输出。",
+  "type": "workflow",
+  "spaceId": 1,
+  "startNode": {
+    "id": 1,
+    "type": "Start",
+    "name": "开始",
+    "nodeConfig": {
+      "inputArgs": [
+        {
+          "name": "file_url",
+          "type": "string",
+          "description": "文档链接",
+          "required": true
+        }
+      ]
+    },
+    "nextNodeIds": [2]
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Start",
+      "name": "开始",
+      "nodeConfig": { "inputArgs": [{ "name": "file_url", "type": "string" }] },
+      "nextNodeIds": [2]
+    },
+    {
+      "id": 2,
+      "type": "Condition",
+      "name": "文件类型判断",
+      "description": "判断是否为PDF文件",
+      "nodeConfig": {
+        "conditionBranchConfigs": [
+          {
+            "id": "c1",
+            "name": "Is PDF",
+            "priority": 1,
+            "condition": "file_url.endsWith('.pdf')",
+            "nextNodeIds": [3]
+          },
+          {
+            "id": "c2",
+            "name": "Else",
+            "priority": 2,
+            "condition": "true",
+            "nextNodeIds": [8]
+          }
+        ]
+      },
+      "nextNodeIds": [3, 8]
+    },
+    {
+      "id": 3,
+      "type": "DocumentExtraction",
+      "name": "PDF内容提取",
+      "nodeConfig": {
+        "fileUrl": "{{start.file_url}}",
+        "extractType": "pdf_ocr"
+      },
+      "nextNodeIds": [4]
+    },
+    {
+      "id": 4,
+      "type": "Code",
+      "name": "代码预处理",
+      "description": "清洗PDF提取的原始文本",
+      "nodeConfig": {
+        "code": "export default async function(inputs) { return { clean_text: inputs.text.replace(/\\n/g, ' ') }; }",
+        "inputArgs": [{ "name": "text", "value": "{{node_3.content}}" }]
+      },
+      "nextNodeIds": [5]
+    },
+    {
+      "id": 5,
+      "type": "Variable",
+      "name": "中间变量",
+      "nodeConfig": {
+        "variables": [
+          { "name": "processed_content", "value": "{{node_4.clean_text}}" }
+        ]
+      },
+      "nextNodeIds": [6]
+    },
+    {
+      "id": 6,
+      "type": "DocumentExtraction",
+      "name": "文档提取_2",
+      "description": "二次提取或元数据提取",
+      "nodeConfig": {
+        "fileUrl": "{{start.file_url}}",
+        "extractType": "metadata"
+      },
+      "nextNodeIds": [7]
+    },
+    {
+      "id": 7,
+      "type": "Variable",
+      "name": "内容合并_PDF链路",
+      "description": "合并PDF内容和元数据",
+      "nodeConfig": {
+        "variables": [
+          { "name": "final_output", "value": "Content: {{node_5.processed_content}}, Meta: {{node_6.metadata}}" }
+        ]
+      },
+      "nextNodeIds": [10]
+    },
+    {
+      "id": 8,
+      "type": "DocumentExtraction",
+      "name": "通用文档提取",
+      "nodeConfig": {
+        "fileUrl": "{{start.file_url}}",
+        "extractType": "auto"
+      },
+      "nextNodeIds": [9]
+    },
+    {
+      "id": 9,
+      "type": "Variable",
+      "name": "内容合并_通用链路",
+      "nodeConfig": {
+        "variables": [
+          { "name": "final_output", "value": "{{node_8.content}}" }
+        ]
+      },
+      "nextNodeIds": [10]
+    },
+    {
+      "id": 10,
+      "type": "Variable",
+      "name": "全局输出合并",
+      "description": "汇聚不同分支的结果",
+      "nodeConfig": {
+        "variables": [
+          { "name": "result", "value": "{{node_7.final_output || node_9.final_output}}" }
+        ]
+      },
+      "nextNodeIds": [11]
+    },
+    {
+      "id": 11,
+      "type": "End",
+      "name": "结束",
+      "nodeConfig": {
+        "outputArgs": [
+          { "name": "result", "value": "{{node_10.result}}", "type": "string" }
+        ]
+      },
+      "nextNodeIds": []
+    }
+  ],
+  "endNode": {
+    "id": 11,
+    "type": "End",
+    "name": "结束",
+    "nodeConfig": { "outputArgs": [] }
+  }
+}

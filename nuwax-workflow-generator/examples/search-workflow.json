@@ -1,0 +1,115 @@
+{
+  "id": 1001,
+  "name": "联网搜索",
+  "description": "搜索网络信息，返回搜索结果（包括网页标题、URL、摘要、网站名称和图标）",
+  "type": "workflow",
+  "spaceId": 1,
+  "startNode": {
+    "id": 1,
+    "type": "Start",
+    "name": "开始",
+    "nodeConfig": {
+      "inputArgs": [
+        {
+          "name": "query",
+          "type": "string",
+          "description": "搜索内容（建议70字以内）",
+          "required": true
+        },
+        {
+          "name": "filter",
+          "type": "string",
+          "description": "时间范围",
+          "required": true,
+          "enum": ["oneDay", "oneWeek", "noLimit"],
+          "defaultValue": "noLimit"
+        }
+      ]
+    },
+    "nextNodeIds": [2]
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Start",
+      "name": "开始",
+      "description": "流程入口",
+      "nodeConfig": {
+        "inputArgs": [
+          {
+            "name": "query",
+            "type": "string",
+            "description": "搜索内容",
+            "required": true
+          },
+          {
+            "name": "filter",
+            "type": "string",
+            "description": "时间范围",
+            "required": true
+          }
+        ]
+      },
+      "nextNodeIds": [2]
+    },
+    {
+      "id": 2,
+      "type": "Tool",
+      "name": "联网搜索工具",
+      "description": "执行网络搜索",
+      "nodeConfig": {
+        "toolName": "google_search",
+        "inputArgs": [
+          {
+            "name": "q",
+            "value": "{{start.query}}",
+            "type": "string"
+          },
+          {
+            "name": "tbs",
+            "value": "{{start.filter}}",
+            "type": "string"
+          }
+        ],
+        "outputArgs": [
+          {
+            "name": "result_list",
+            "type": "array"
+          }
+        ]
+      },
+      "nextNodeIds": [3]
+    },
+    {
+      "id": 3,
+      "type": "End",
+      "name": "结束",
+      "description": "输出搜索结果",
+      "nodeConfig": {
+        "outputArgs": [
+          {
+            "name": "data",
+            "value": "{{node_2.result_list}}",
+            "type": "array",
+            "description": "搜索结果列表"
+          }
+        ]
+      },
+      "nextNodeIds": []
+    }
+  ],
+  "endNode": {
+    "id": 3,
+    "type": "End",
+    "name": "结束",
+    "nodeConfig": {
+      "outputArgs": [
+        {
+          "name": "data",
+          "value": "{{node_2.result_list}}",
+          "type": "array"
+        }
+      ]
+    }
+  }
+}
