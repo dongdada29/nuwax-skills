@@ -311,3 +311,130 @@ Start → LLM(分析) → Plugin(执行) → LLM(总结) → End
 | 批量数据处理   | 模式 5   |
 | 需要外部 API   | 模式 6   |
 | 多步骤复杂任务 | 模式 7   |
+
+---
+
+## 使用工具创建工作流
+
+### 使用 WorkflowBuilder
+
+```typescript
+import { WorkflowBuilder } from '../utils/workflowBuilder';
+
+// 创建工作流
+Builder.createNew(
+const builder = Workflow  123,           // spaceId
+  '智能客服',     // name
+  '基于知识库的客服系统'  // description
+);
+
+// 添加节点
+builder.addStartNode([{ key: 'message', name: '用户消息', dataType: 'String' }]);
+const intent = builder.addIntentRecognitionNode('意图识别');
+const knowledge = builder.addKnowledgeNode('知识检索');
+const llm = builder.addLLMNode('AI 回复');
+builder.addEndNode([{ key: 'response', name: '回复', dataType: 'String' }]);
+
+// 建立连接
+builder.connect(1001, intent.id);
+builder.connect(intent.id, knowledge.id);
+builder.connect(knowledge.id, llm.id);
+builder.connect(llm.id, 1002);
+
+// 构建配置
+const config = builder.build();
+console.log(config);
+```
+
+### 使用 NodeConfigFactory
+
+```typescript
+import { createNode, createNodeConfig } from '../utils/nodeConfigFactory';
+
+// 创建 LLM 节点
+const llmNode = createNode(
+  workflowId,    // 工作流 ID
+  'LLM',         // 节点类型
+  'AI 回答',     // 节点名称
+  { x: 300, y: 200 },  // 位置
+  { modelId: 1 }  // 配置选项
+);
+
+// 创建条件分支节点
+const condition = createNode(
+  workflowId,
+  'Condition',
+  '条件判断',
+  { x: 300, y: 200 },
+  {
+    conditionBranchConfigs: [
+      { branchType: 'IF', nextNodeIds: [target1] },
+      { branchType: 'ELSE', nextNodeIds: [target2] }
+    ]
+  }
+);
+```
+
+### 使用 BrowserExecutor 生成执行脚本
+
+```typescript
+import { generateBrowserScript, generateHtmlPage } from '../utils/browserExecutor';
+
+const operations = [
+  {
+    type: 'createWorkflow',
+    params: { spaceId: 123, name: '测试工作流', description: '测试' }
+  },
+  {
+    type: 'addNode',
+    params: { workflowId: 0, type: 'LLM', name: 'AI 节点', extension: { x: 100, y: 100 } }
+  },
+  {
+    type: 'saveWorkflow',
+    params: { workflowId: 0, workflowConfig: {} }
+  }
+];
+
+// 生成浏览器脚本
+const script = generateBrowserScript(operations, { baseUrl: 'https://nuwax.example.com' });
+console.log(script);
+
+// 生成可执行的 HTML 页面
+const html = generateHtmlPage('创建测试工作流', operations);
+console.log(html);
+```
+
+---
+
+## 完整示例: 创建知识库问答工作流
+
+```typescript
+import { WorkflowBuilder } from '../utils/workflowBuilder';
+import { generateHtmlPage } from '../utils/browserExecutor';
+
+async function createRAGWorkflow() {
+  // 1. 构建工作流
+  const builder = WorkflowBuilder.createNew(123, '知识库问答', 'RAG 工作流');
+
+  builder.addStartNode([{ key: 'query', name: '查询', dataType: 'String' }]);
+  const knowledge = builder.addKnowledgeNode('知识检索', 101);
+  const llm = builder.addLLMNode('AI 回答', 1);
+  builder.addEndNode([{ key: 'answer', name: '答案', dataType: 'String' }]);
+
+  builder.connect(1001, knowledge.id);
+  builder.connect(knowledge.id, llm.id);
+  builder.connect(llm.id, 1002);
+
+  const config = builder.build();
+
+  // 2. 生成执行脚本
+  const operations = [
+    { type: 'createWorkflow', params: { spaceId: 123, name: '知识库问答', description: 'RAG' } },
+    { type: 'saveWorkflow', params: { workflowId: 0, workflowConfig: config } }
+  ];
+
+  const html = generateHtmlPage('创建知识库问答工作流', operations);
+
+  return { config, html };
+}
+```

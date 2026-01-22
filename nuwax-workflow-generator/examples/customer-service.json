@@ -1,16 +1,13 @@
 {
-  "metadata": {
-    "name": "智能客服问答",
-    "description": "基于知识库的智能客服工作流，支持意图识别和多轮对话"
-  },
+  "name": "智能客服助手",
+  "description": "基于知识库的智能客服工作流，包含意图识别和多轮对话",
+  "spaceId": 123,
   "nodes": [
     {
-      "id": 1,
+      "id": 1001,
       "name": "开始",
-      "description": "接收用户咨询",
       "type": "Start",
-      "shape": "general-Node",
-      "nextNodeIds": [2],
+      "nextNodeIds": [2001],
       "nodeConfig": {
         "inputArgs": [
           {
@@ -18,38 +15,42 @@
             "name": "用户消息",
             "dataType": "String",
             "require": true,
-            "description": "用户输入的咨询内容"
+            "description": "用户输入的问题"
           }
         ],
         "extension": { "x": 100, "y": 200 }
       }
     },
     {
-      "id": 2,
+      "id": 2001,
       "name": "意图识别",
-      "description": "识别用户咨询的意图类型",
       "type": "IntentRecognition",
-      "shape": "general-Node",
       "nextNodeIds": [],
       "nodeConfig": {
         "intentConfigs": [
           {
-            "uuid": "intent-consult",
+            "uuid": "intent-product",
             "intent": "产品咨询",
-            "description": "用户想了解产品信息",
-            "nextNodeIds": [3]
+            "description": "用户咨询产品相关信息",
+            "nextNodeIds": [2002]
           },
           {
-            "uuid": "intent-complaint",
-            "intent": "投诉建议",
-            "description": "用户有投诉或建议",
-            "nextNodeIds": [4]
+            "uuid": "intent-price",
+            "intent": "价格咨询",
+            "description": "用户询问价格",
+            "nextNodeIds": [2003]
+          },
+          {
+            "uuid": "intent-tech",
+            "intent": "技术支持",
+            "description": "用户需要技术帮助",
+            "nextNodeIds": [2004]
           },
           {
             "uuid": "intent-other",
             "intent": "其他问题",
-            "description": "其他类型的咨询",
-            "nextNodeIds": [5]
+            "description": "其他类型的问题",
+            "nextNodeIds": [2005]
           }
         ],
         "outputArgs": [
@@ -57,119 +58,175 @@
             "key": "matchedIntent",
             "name": "matchedIntent",
             "dataType": "String",
-            "systemVariable": true
+            "systemVariable": true,
+            "description": "匹配的意图"
           }
         ],
-        "extension": { "x": 350, "y": 200 }
+        "extension": { "x": 300, "y": 200 }
       }
     },
     {
-      "id": 3,
-      "name": "知识库检索",
-      "description": "从产品知识库检索相关信息",
+      "id": 2002,
+      "name": "知识检索-产品",
       "type": "Knowledge",
-      "shape": "general-Node",
-      "nextNodeIds": [6],
+      "nextNodeIds": [2006],
       "nodeConfig": {
-        "knowledgeBaseConfigs": [],
+        "knowledgeBaseConfigs": [
+          {
+            "knowledgeBaseId": 101,
+            "name": "产品文档库"
+          }
+        ],
         "searchStrategy": "MIXED",
         "maxRecallCount": 5,
-        "matchingDegree": 0.5,
+        "matchingDegree": 0.6,
         "outputArgs": [
           {
             "key": "result",
             "name": "result",
             "dataType": "Array_String",
-            "systemVariable": true
+            "systemVariable": true,
+            "description": "召回的知识内容"
           }
         ],
-        "extension": { "x": 600, "y": 100 }
+        "extension": { "x": 550, "y": 100 }
       }
     },
     {
-      "id": 4,
-      "name": "投诉处理",
-      "description": "处理用户投诉，生成同理心回复",
-      "type": "LLM",
-      "shape": "general-Node",
-      "nextNodeIds": [7],
+      "id": 2003,
+      "name": "知识检索-价格",
+      "type": "Knowledge",
+      "nextNodeIds": [2006],
       "nodeConfig": {
+        "knowledgeBaseConfigs": [
+          {
+            "knowledgeBaseId": 102,
+            "name": "价格信息库"
+          }
+        ],
+        "searchStrategy": "MIXED",
+        "maxRecallCount": 3,
+        "matchingDegree": 0.7,
         "outputArgs": [
           {
-            "key": "text",
-            "name": "text",
-            "dataType": "String",
-            "systemVariable": true
+            "key": "result",
+            "name": "result",
+            "dataType": "Array_String",
+            "systemVariable": true,
+            "description": "价格信息"
           }
         ],
-        "extension": { "x": 600, "y": 200 }
+        "extension": { "x": 550, "y": 200 }
       }
     },
     {
-      "id": 5,
+      "id": 2004,
+      "name": "知识检索-技术",
+      "type": "Knowledge",
+      "nextNodeIds": [2006],
+      "nodeConfig": {
+        "knowledgeBaseConfigs": [
+          {
+            "knowledgeBaseId": 103,
+            "name": "技术支持库"
+          }
+        ],
+        "searchStrategy": "MIXED",
+        "maxRecallCount": 5,
+        "matchingDegree": 0.6,
+        "outputArgs": [
+          {
+            "key": "result",
+            "name": "result",
+            "dataType": "Array_String",
+            "systemVariable": true,
+            "description": "技术支持文档"
+          }
+        ],
+        "extension": { "x": 550, "y": 300 }
+      }
+    },
+    {
+      "id": 2005,
       "name": "通用回复",
-      "description": "处理其他问题",
       "type": "LLM",
-      "shape": "general-Node",
-      "nextNodeIds": [7],
+      "nextNodeIds": [2006],
       "nodeConfig": {
+        "modelId": 1,
         "outputArgs": [
           {
             "key": "text",
             "name": "text",
             "dataType": "String",
-            "systemVariable": true
+            "systemVariable": true,
+            "description": "AI 回复"
           }
         ],
-        "extension": { "x": 600, "y": 300 }
+        "extension": { "x": 550, "y": 400 }
       }
     },
     {
-      "id": 6,
-      "name": "智能问答",
-      "description": "基于知识库内容生成回答",
+      "id": 2006,
+      "name": "AI 回复生成",
       "type": "LLM",
-      "shape": "general-Node",
-      "nextNodeIds": [7],
+      "nextNodeIds": [1002],
       "nodeConfig": {
+        "modelId": 1,
+        "skillComponentConfigs": [],
+        "inputArgs": [
+          {
+            "key": "user_message",
+            "name": "用户消息",
+            "dataType": "String"
+          },
+          {
+            "key": "knowledge",
+            "name": "知识内容",
+            "dataType": "Array_String"
+          },
+          {
+            "key": "matchedIntent",
+            "name": "用户意图",
+            "dataType": "String"
+          }
+        ],
         "outputArgs": [
           {
             "key": "text",
             "name": "text",
             "dataType": "String",
-            "systemVariable": true
+            "systemVariable": true,
+            "description": "最终回复"
           }
         ],
-        "extension": { "x": 850, "y": 100 }
+        "extension": { "x": 800, "y": 200 }
       }
     },
     {
-      "id": 7,
+      "id": 1002,
       "name": "结束",
-      "description": "返回客服回复",
       "type": "End",
-      "shape": "general-Node",
       "nextNodeIds": [],
       "nodeConfig": {
         "outputArgs": [
           {
-            "key": "reply",
-            "name": "客服回复",
-            "dataType": "String"
+            "key": "response",
+            "name": "回复内容",
+            "dataType": "String",
+            "description": "返回给用户的回复"
           }
         ],
-        "extension": { "x": 1100, "y": 200 }
+        "extension": { "x": 1050, "y": 200 }
       }
     }
   ],
-  "edges": [
-    { "id": "e1-2", "source": 1, "target": 2 },
-    { "id": "e2-3", "source": 2, "target": 3, "sourcePort": "intent-consult" },
-    { "id": "e2-4", "source": 2, "target": 4, "sourcePort": "intent-complaint" },
-    { "id": "e2-5", "source": 2, "target": 5, "sourcePort": "intent-other" },
-    { "id": "e3-6", "source": 3, "target": 6 },
-    { "id": "e4-7", "source": 4, "target": 7 },
-    { "id": "e5-7", "source": 5, "target": 7 },
-    { "id": "e6-7", "source": 6, "target": 7 }
-  ]
+  "connections": {
+    "1001": [2001],
+    "2001": [2002, 2003, 2004, 2005],
+    "2002": [2006],
+    "2003": [2006],
+    "2004": [2006],
+    "2005": [2006],
+    "2006": [1002]
+  }
 }
