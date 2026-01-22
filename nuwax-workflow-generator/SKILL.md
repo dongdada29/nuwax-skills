@@ -1,207 +1,439 @@
 ---
 name: nuwax-workflow-generator
-description: 根据用户需求（提示词）快速生成 Nuwax 工作流配置。理解用户意图、选择合适节点、输出 WorkflowDataV3 格式 JSON。
-allowed-tools: Read, Write, Edit, Glob, Grep
+description: 根据用户需求创建和编辑 Nuwax V3 工作流。提供完整的工作流生命周期管理，包括创建工作流、添加节点、配置连接、保存发布和测试执行。
+allowed-tools: Read, Write, Edit, Glob, Grep, WebSearch
 ---
 
-# Workflow Generator - 工作流生成技能
+# Nuwax Workflow Generator - 工作流生成技能
 
-> 将自然语言需求转换为可执行的工作流配置
+> 智能体专用技能，用于创建、编辑和管理 Nuwax V3 工作流
 
-## 🎯 核心能力
+## 核心能力
 
-1. **理解用户意图**: 分析自然语言需求，提取关键功能点
-2. **节点选择**: 从 26+ 种节点中选择最优组合
-3. **配置生成**: 输出符合 `WorkflowDataV3` 格式的 JSON
-4. **模式匹配**: 识别常见工作流模式，快速生成
-
----
-
-## 📦 Selective Reading Rule
-
-| File                              | When to Read                  |
-| --------------------------------- | ----------------------------- |
-| `references/node-catalog.md`      | 需要查看节点类型详情时        |
-| `references/workflow-patterns.md` | 需要参考常见工作流模式时      |
-| `references/data-structures.md`   | 需要了解数据结构细节时        |
-| `references/api-integration.md`   | 需要调用 API 创建/更新/预览时 |
-| `examples/*.json`                 | 需要完整示例参考时            |
+1. **工作流生命周期管理**: 创建、编辑、保存、发布、测试
+2. **节点配置生成**: 根据需求生成 26 种节点的完整配置
+3. **连接关系管理**: 自动计算和维护节点的 nextNodeIds
+4. **执行脚本生成**: 生成浏览器执行工具完成 API 调用
 
 ---
 
-## 🔄 生成流程
+## � 可用工具
 
-### Step 1: 需求分析
+### 工作流管理工具
 
-从用户描述中提取：
+#### `workflow.createWorkflow`
 
-- **核心目标**: 工作流要完成什么？
-- **输入来源**: 数据从哪来？（用户输入/API/知识库/数据库）
-- **处理逻辑**: 是否有条件判断？是否需要循环？
-- **输出目标**: 最终输出什么？（文本/数据/调用外部服务）
+创建新工作流并获取 workflowId。
 
-### Step 2: 节点选择决策树
-
-```
-用户需求
-├── 需要 AI 理解/生成？ → LLM
-├── 需要查询知识？ → Knowledge
-├── 需要条件判断？ → Condition / IntentRecognition
-├── 需要循环处理？ → Loop
-├── 需要调用 API？ → HTTPRequest
-├── 需要调用插件？ → Plugin / MCP
-├── 需要处理数据？
-│   ├── 代码处理 → Code
-│   ├── 文本处理 → TextProcessing
-│   └── 变量操作 → Variable / VariableAggregation
-├── 需要数据库操作？ → TableDataQuery / TableDataAdd / ...
-├── 需要用户交互？ → QA
-└── 需要文档处理？ → DocumentExtraction
+**参数**:
+```typescript
+{
+  spaceId: number,      // 工作空间 ID (必填)
+  name: string,         // 工作流名称 (必填)
+  description: string,  // 工作流描述 (可选)
+}
 ```
 
-### Step 3: 连接节点
+**返回**:
+```typescript
+{
+  workflowId: number,   // 新创建的工作流 ID
+  startNodeId: number,  // 系统自动创建的 Start 节点 ID
+  endNodeId: number,    // 系统自动创建的 End 节点 ID
+}
+```
 
-1. 每个工作流必须以 `Start` 开始，以 `End` 结束
-2. 通过 `nextNodeIds` 连接节点
-3. 分支节点（Condition/IntentRecognition）需要为每个分支设置不同的 `nextNodeIds`
-4. 循环节点（Loop）需要包含 `LoopStart` 和 `LoopEnd` 内部节点
-
-### Step 4: 交互式构建协议 (Interactive Building Protocol)
-
-> [!IMPORTANT]
-> **关键规则**: 不要直接生成静态 JSON！必须通过调用 API 构建工作流，以确保数据一致性。
-> **Environment**: 执行环境为用户的浏览器 (Browser Console / Fetch)。
-
-**执行步骤**:
-
-1.  **初始化 (Initialize)**
-    - 调用 `apiAddWorkflow` 创建新工作流，获取 `workflowId`。
-    - 调用 `getDetails(workflowId)` 获取初始的 `Start` 和 `End` 节点（系统自动创建）。
-
-2.  **逐个添加节点 (Iterative Build)**
-    - 对每个需要的中间节点：
-      - 构造 `apiAddNodeV3` 请求参数 (`IAddNode`)。
-      - **执行** `POST /api/workflow/node/add` 接口。
-      - **获取响应**：必须使用接口返回的 `id` 和默认配置。
-      - **更新本地模型**：将返回的节点数据合并到你的本地 `WorkflowDataV3` 对象中。
-
-3.  **建立连接 (Connect & Configure)**
-    - 使用步骤 2 中获取的**真实节点 ID**。
-    - 在本地更新 `nextNodeIds` 和节点配置 (`nodeConfig`)。
-    - 确保 `Start` 节点连接到第一个业务节点，最后一个业务节点连接到 `End`。
-
-4.  **全量保存 (Full Save)**
-    - 构造完整的 `WorkflowDataV3` 对象。
-    - **执行** `POST /api/workflow/save` 接口进行全量更新。
-
-### Step 5: 试运行 (Test Run)
-
-1.  **触发测试**
-    - 构造 `ITestRun` 参数。
-    - **执行** `POST /api/workflow/test/execute` (或使用 SSE 连接)。
-2.  **验证结果**
-    - 检查输出是否符合预期。
+**示例**:
+```
+workspace_id: 123
+name: "智能客服助手"
+description: "基于知识库的智能问答工作流"
+```
 
 ---
 
-## 🏗️ 节点类型速查
+#### `workflow.getWorkflowDetails`
 
-### 核心节点（常用）
+获取工作流详情，包括所有节点和配置。
 
-| 类型          | 用途     | 关键配置                                 |
-| ------------- | -------- | ---------------------------------------- |
-| `Start`       | 入口     | `inputArgs` 定义输入参数                 |
-| `End`         | 出口     | `outputArgs` 定义返回值                  |
-| `LLM`         | AI 调用  | `modelId`, `skillComponentConfigs`       |
-| `Knowledge`   | 知识库   | `knowledgeBaseConfigs`, `searchStrategy` |
-| `Condition`   | 条件分支 | `conditionBranchConfigs`                 |
-| `HTTPRequest` | API 调用 | HTTP 方法、URL、参数                     |
-| `Code`        | 代码执行 | `inputArgs`, `outputArgs`                |
-| `Variable`    | 变量操作 | `configType`, `inputArgs`                |
+**参数**:
+```typescript
+{
+  workflowId: number,   // 工作流 ID (必填)
+}
+```
 
-### 高级节点
-
-| 类型                  | 用途     | 关键配置                                |
-| --------------------- | -------- | --------------------------------------- |
-| `Loop`                | 循环     | `loopType`, 内含 `LoopStart`/`LoopEnd`  |
-| `IntentRecognition`   | 意图识别 | `intentConfigs`                         |
-| `QA`                  | 问答交互 | `answerType`, `options`                 |
-| `Plugin`              | 插件调用 | 插件 ID 和配置                          |
-| `MCP`                 | MCP 服务 | MCP 配置                                |
-| `DocumentExtraction`  | 文档提取 | 文件输入配置                            |
-| `VariableAggregation` | 变量聚合 | `aggregationStrategy`, `variableGroups` |
+**返回**:
+```typescript
+{
+  id: number,
+  name: string,
+  spaceId: number,
+  nodes: ChildNode[],   // 所有中间节点
+  startNode: ChildNode, // 开始节点
+  endNode?: ChildNode,  // 结束节点
+}
+```
 
 ---
 
-## 📝 常见模式
+#### `workflow.saveWorkflow`
 
-### 1. 简单对话
+保存工作流配置（全量更新）。
 
-```
-Start → LLM → End
-```
-
-用途：基础 AI 问答
-
-### 2. 知识库问答
-
-```
-Start → Knowledge → LLM → End
-```
-
-用途：基于知识库的智能问答
-
-### 3. 条件路由
-
-```
-Start → Condition ─┬─ [IF] → 处理A → End
-                   └─ [ELSE] → 处理B → End
+**参数**:
+```typescript
+{
+  workflowId: number,
+  name?: string,
+  description?: string,
+  nodes: ChildNode[],   // 所有节点
+  startNode: ChildNode,
+  endNode: ChildNode,
+}
 ```
 
-用途：根据条件执行不同流程
+**返回**: `{ success: boolean, message: string }`
 
-### 4. 批量处理
+---
 
-```
-Start → Loop ─┬─ LoopStart → 处理逻辑 → LoopEnd ─┘
-              └─────────────────────────────────→ End
-```
+#### `workflow.publishWorkflow`
 
-用途：循环处理数组数据
+发布工作流。
 
-### 5. API + AI
-
-```
-Start → HTTPRequest → LLM → End
-```
-
-用途：获取外部数据并用 AI 处理
-
-### 6. 多步骤 Agent
-
-```
-Start → LLM(分析) → Plugin(执行) → LLM(总结) → End
+**参数**:
+```typescript
+{
+  workflowId: number,
+  scope: "PUBLIC" | "PRIVATE" | "PROTECTED",
+}
 ```
 
-用途：复杂任务分步执行
+---
+
+#### `workflow.testExecute`
+
+测试执行工作流。
+
+**参数**:
+```typescript
+{
+  workflowId: number,
+  params?: Record<string, any>,  // 输入参数
+}
+```
+
+---
+
+### 节点配置工具
+
+#### `node.createNodeConfig`
+
+根据节点类型生成默认配置。
+
+**参数**:
+```typescript
+{
+  type: NodeType,       // 节点类型 (必填)
+  name?: string,        // 节点名称 (可选)
+  x?: number,           // X 坐标 (默认: 100)
+  y?: number,           // Y 坐标 (默认: 100)
+  options?: object,     // 类型特定配置
+}
+```
+
+**支持的节点类型**:
+- `Start` - 开始节点
+- `End` - 结束节点
+- `LLM` - 大模型节点
+- `Code` - 代码节点
+- `Condition` - 条件分支节点
+- `IntentRecognition` - 意图识别节点
+- `Loop` - 循环节点
+- `QA` - 问答节点
+- `Variable` - 变量节点
+- `VariableAggregation` - 变量聚合节点
+- `Knowledge` - 知识库节点
+- `HTTPRequest` - HTTP 请求节点
+- `Plugin` - 插件节点
+- `DocumentExtraction` - 文档提取节点
+- 以及更多...
+
+**返回**:
+```typescript
+{
+  id: number,           // 生成的唯一 ID
+  name: string,
+  type: string,
+  workflowId: number,
+  nextNodeIds: number[],
+  nodeConfig: {
+    extension: { x, y },
+    inputArgs?: [...],
+    outputArgs?: [...],
+    // 类型特定配置...
+  }
+}
+```
+
+---
+
+#### `node.updateNodeConfig`
+
+更新现有节点的配置。
+
+**参数**:
+```typescript
+{
+  nodeId: number,
+  updates: Partial<NodeConfig>,
+}
+```
+
+---
+
+#### `node.deleteNode`
+
+删除节点并清理相关连接。
+
+**参数**:
+```typescript
+{
+  nodeId: number,
+}
+```
+
+---
+
+### 连接管理工具
+
+#### `connection.connectNodes`
+
+建立两个节点之间的连接。
+
+**参数**:
+```typescript
+{
+  sourceNodeId: number,
+  targetNodeId: number,
+}
+```
+
+**返回**: 更新后的节点配置
+
+---
+
+#### `connection.disconnectNodes`
+
+断开两个节点之间的连接。
+
+**参数**:
+```typescript
+{
+  sourceNodeId: number,
+  targetNodeId: number,
+}
+```
+
+---
+
+#### `connection.createConditionBranch`
+
+为条件节点创建分支连接。
+
+**参数**:
+```typescript
+{
+  conditionNodeId: number,
+  branchType: "IF" | "ELSE_IF" | "ELSE",
+  targetNodeId: number,
+  condition?: {           // IF/ELSE_IF 需要条件
+    firstArg: { bindValue: string },
+    compareType: "EQUAL" | "NOT_EQUAL" | "CONTAINS" | etc,
+    secondArg: { bindValue: string },
+  },
+}
+```
+
+---
+
+### 工作流构建工具
+
+#### `workflowBuilder.buildFromPrompt`
+
+根据自然语言需求构建完整工作流。
+
+**参数**:
+```typescript
+{
+  spaceId: number,
+  name: string,
+  description: string,
+  prompt: string,        // 自然语言需求描述
+}
+```
+
+**返回**:
+```typescript
+{
+  workflowConfig: {
+    workflowId: number,
+    nodes: ChildNode[],
+    connections: { [nodeId]: number[] },
+  },
+  executionScript: string,  // 可执行的浏览器脚本
+}
+```
+
+---
+
+#### `workflowBuilder.addNodeToWorkflow`
+
+向现有工作流添加节点并建立连接。
+
+**参数**:
+```typescript
+{
+  workflowId: number,
+  nodeType: NodeType,
+  nodeName: string,
+  position: { x: number, y: number },
+  connectFrom?: number,     // 从哪个节点连接过来
+}
+```
+
+---
+
+### 脚本生成工具
+
+#### `script.generateExecutionScript`
+
+生成浏览器执行脚本。
+
+**参数**:
+```typescript
+{
+  workflowId: number,
+  spaceId: number,
+  operations: Array<{
+    type: "addNode" | "updateNode" | "connect" | "save",
+    params: object,
+  }>,
+}
+```
+
+**返回**:
+```typescript
+{
+  html: string,    // 可在浏览器中执行的 HTML
+  curl: string[],  // 等效的 cURL 命令
+}
+```
+
+---
+
+## 📋 使用流程
+
+### 方式 1: 从零创建工作流
+
+```markdown
+1. 使用 workflow.createWorkflow 创建工作流
+   - 输入: spaceId, name, description
+   - 获取: workflowId, startNodeId, endNodeId
+
+2. 使用 node.createNodeConfig 创建中间节点
+   - 根据需求选择节点类型 (LLM/Knowledge/Code 等)
+   - 生成带唯一 ID 的节点配置
+
+3. 使用 connection.connectNodes 建立连接
+   - Start → 第一个节点
+   - 节点之间按流程连接
+   - 最后一个节点 → End
+
+4. 使用 workflow.saveWorkflow 保存
+   - 组装完整配置
+   - 调用保存接口
+
+5. (可选) 使用 workflow.testExecute 测试
+
+6. (可选) 使用 workflow.publishWorkflow 发布
+```
+
+### 方式 2: 根据需求自动生成
+
+```markdown
+1. 使用 workflowBuilder.buildFromPrompt
+   - 输入: spaceId, name, prompt
+   - 输出: 完整工作流配置 + 执行脚本
+
+2. 用户执行生成的脚本
+
+3. 返回工作流预览链接
+```
+
+---
+
+## 📦 文件读取规则
+
+| 文件 | 读取时机 |
+|------|----------|
+| `references/node-catalog.md` | 需要了解特定节点配置时 |
+| `references/workflow-patterns.md` | 需要参考常见模式时 |
+| `references/data-structures.md` | 需要了解数据结构细节时 |
+| `references/api-integration.md` | 需要查看 API 详情时 |
+| `examples/*.json` | 需要完整示例参考时 |
+
+---
+
+## � 节点类型速查
+
+### 核心节点
+
+| 类型 | 用途 | 关键配置 |
+|------|------|----------|
+| `Start` | 入口 | `inputArgs` 定义输入参数 |
+| `End` | 出口 | `outputArgs` 定义返回值 |
+| `LLM` | AI 调用 | `modelId`, `skillComponentConfigs` |
+| `Knowledge` | 知识库 | `knowledgeBaseConfigs`, `searchStrategy` |
+
+### 分支逻辑
+
+| 类型 | 用途 | 关键配置 |
+|------|------|----------|
+| `Condition` | 条件分支 | `conditionBranchConfigs` |
+| `IntentRecognition` | 意图识别 | `intentConfigs` |
+
+### 数据处理
+
+| 类型 | 用途 | 关键配置 |
+|------|------|----------|
+| `Code` | 代码执行 | `inputArgs`, `outputArgs` |
+| `Variable` | 变量操作 | `configType` |
+| `VariableAggregation` | 变量聚合 | `aggregationStrategy` |
+
+### 外部集成
+
+| 类型 | 用途 | 关键配置 |
+|------|------|----------|
+| `HTTPRequest` | HTTP 调用 | URL, method, headers |
+| `Plugin` | 插件调用 | 插件 ID |
+| `MCP` | MCP 服务 | MCP 配置 |
+
+---
+
+## � 最佳实践
+
+1. **始终使用系统工具**: 不要手动生成节点 ID，使用 `node.createNodeConfig`
+2. **先创建后连接**: 先创建所有节点，再建立连接关系
+3. **保存前验证**: 确保所有 `nextNodeIds` 指向有效的节点
+4. **使用浏览器执行**: 认证问题通过生成浏览器脚本解决
+5. **提供预览链接**: 保存成功后返回工作流编辑器链接
 
 ---
 
 ## 🔗 相关资源
 
-- **源码位置**: `src/pages/Antv-X6/v3/`
-- **节点工厂**: `utils/nodeDefaultConfigFactory.ts`
-- **类型定义**: `types/interfaces.ts`
-- **代理服务**: `services/workflowProxyV3.ts`
-
----
-
-## 💡 生成提示
-
-生成工作流时，请：
-
-1. 确保节点 ID 唯一且递增
-2. 正确设置 `nextNodeIds` 连接
-3. 为每个节点提供有意义的 `name` 和 `description`
-4. 使用 `nodeDefaultConfigFactory` 中的默认配置作为基础
-5. 考虑异常处理配置（`exceptionHandleConfig`）
+- **节点目录**: `references/node-catalog.md`
+- **工作流模式**: `references/workflow-patterns.md`
+- **数据结构**: `references/data-structures.md`
+- **API 集成**: `references/api-integration.md`

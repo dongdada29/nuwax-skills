@@ -20,7 +20,15 @@
     "description": "API 集成与预览文档"
   },
   {
-    "path": "examples/customer-service.json",
-    "description": "示例：智能客服"
+    "path": "examples/browser-execution-example.html",
+    "description": "浏览器执行工具示例 - 可执行的 HTML"
+  },
+  {
+    "path": "examples/workflow-manager.html",
+    "description": "工作流管理工具 - 创建/更新/发布/测试"
+  },
+  {
+    "path": "references/workflow-creation-flow.md",
+    "description": "工作流创建流程 - Start/End 节点处理说明"
   }
 ]
