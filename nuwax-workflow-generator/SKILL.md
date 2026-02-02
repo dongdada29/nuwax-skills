@@ -2,11 +2,9 @@
 name: nuwax-workflow-generator
 version: 2.0.0
 description: 专业的 Nuwax V3 工作流生成技能。支持创建、编辑和管理复杂工作流，具备完整的节点配置、连接管理、条件分支、循环控制等能力。
-homepage: https://testagent.xspaceagi.com
 metadata: {
   "nodes": ["Start", "End", "LLM", "Code", "Condition", "IntentRecognition", "Loop", "HTTPRequest", "Knowledge", "DocumentExtraction"],
-  "patterns": ["sequential", "conditional", "loop", "parallel"],
-  "workflow_examples": ["https://testagent.xspaceagi.com/space/752/workflow/1287"]
+  "patterns": ["sequential", "conditional", "loop", "parallel"]
 }
 ---
 
@@ -18,9 +16,9 @@ metadata: {
 
 ```bash
 # 1. 获取工作流信息
-spaceId: 752
-workflowName: "PDF内容同步提取"
-description: "智能文档解析工作流"
+spaceId: 你的工作空间ID
+workflowName: "工作流名称"
+description: "工作流描述"
 
 # 2. 使用 WorkflowBuilder 创建
 # 参考: nuwax-workflow-generator/utils/workflowBuilder.ts
@@ -28,8 +26,6 @@ description: "智能文档解析工作流"
 # 3. 生成执行脚本
 # 参考: nuwax-workflow-generator/utils/browserExecutor.ts
 ```
-
-**工作流示例**: [PDF内容同步提取](https://testagent.xspaceagi.com/space/752/workflow/1287)
 
 ---
 
@@ -48,12 +44,12 @@ description: "智能文档解析工作流"
 
 ## Skill Files
 
-| File | URL |
-|------|-----|
-| **SKILL.md** (this file) | `nuwax-workflow-generator/SKILL.md` |
-| **IMPLEMENTATION_GUIDE.md** | `nuwax-workflow-generator/IMPLEMENTATION_GUIDE.md` |
-| **QUICK_REFERENCE.md** | `nuwax-workflow-generator/QUICK_REFERENCE.md` |
-| **package.json** | `nuwax-workflow-generator/package.json` |
+| File | Description |
+|------|-------------|
+| **SKILL.md** (this file) | 技能主文件 |
+| **IMPLEMENTATION_GUIDE.md** | 完整实现指南 |
+| **QUICK_REFERENCE.md** | 快速参考卡片 |
+| **package.json** | 元数据配置 |
 
 ---
 
@@ -67,25 +63,29 @@ Start → Node1 → Node2 → End
 
 **适用场景**: 简单的单步骤任务
 
-### 模式 2: 条件分支（PDF工作流模式）
+### 模式 2: 条件分支（异步任务轮询模式）
 
 ```
-Start → [fileSize > 100MB?] ─→ True ─→ 错误提示 → End
+Start → [条件判断] ─→ True ─→ 错误处理 → End
                 │
                 False
                 ↓
-        创建解析任务 → 循环查询 → [完成?] ─→ True ─→ 提取结果 → End
-                                        │
-                                        False
-                                        ↓
-                                    暂停3秒 → 返回循环
+        异步任务创建 → 循环查询 → [完成检测] ─→ True ─→ 结果处理 → End
+                                            │
+                                            False
+                                            ↓
+                                        暂停等待 → 返回循环
 ```
 
-**关键元素**:
-- `Condition` 节点: 条件判断 (`fileSize > 100000000`)
-- `Loop` 节点: 轮询机制 (`查询PDF解析任务状态`)
-- `IntentRecognition` 节点: 状态判断 (`complete = true`)
-- `DocumentExtraction` 节点: 结果提取
+**节点配置要点**:
+
+| 节点类型 | 配置说明 |
+|----------|----------|
+| `Condition` | 比较类型: EQUAL, GREATER_THAN, LESS_THAN 等 |
+| `HTTPRequest` | POST 创建任务, GET 查询状态 |
+| `IntentRecognition` | 识别返回字段 (如 complete=true) |
+| `Loop` | 配合暂停节点实现轮询 |
+| `DocumentExtraction` | 提取最终解析结果 |
 
 ### 模式 3: 循环处理
 
@@ -171,43 +171,52 @@ Start → [Node1, Node2, Node3] → VariableAggregation → End
    - 提供预览链接
 ```
 
-### 示例: 创建 PDF 解析工作流
+### 示例: 创建异步任务轮询工作流
 
 ```typescript
 import { WorkflowBuilder } from './utils/workflowBuilder';
 
-const builder = new WorkflowBuilder(0, 752, 'PDF内容同步提取', '智能文档解析');
+const builder = new WorkflowBuilder(0, spaceId, '异步任务处理', '智能任务处理');
 
 // Start 节点
 builder.addStartNode([
-  { key: 'fileUrl', name: '文件URL', dataType: 'String' },
-  { key: 'fileSize', name: '文件大小', dataType: 'Number' }
+  { key: 'input', name: '输入', dataType: 'String' }
 ]);
 
-// 条件分支: 检查文件大小
-const conditionNode = builder.addConditionNode('文件大小检查');
-const errorNode = builder.addCodeNode('错误提示');
-const createTaskNode = builder.addHTTPRequestNode('创建PDF解析任务');
+// 条件分支节点
+const conditionNode = builder.addConditionNode('条件检查');
+const errorNode = builder.addCodeNode('错误处理');
 
-// 循环: 查询任务状态
-const loopNode = builder.addLoopNode('轮询解析状态');
-const queryNode = builder.addHTTPRequestNode('查询PDF解析任务状态');
-const intentNode = builder.addIntentRecognitionNode('判断是否解析完成');
+// 异步任务节点
+const createTaskNode = builder.addHTTPRequestNode('创建任务', '/api/task', 'POST');
 
-// 获取结果
-const extractNode = builder.addDocumentExtractionNode('文档提取');
-builder.addEndNode([{ key: 'result', name: '解析结果', dataType: 'String' }]);
+// 循环查询节点
+const loopNode = builder.addLoopNode('轮询状态');
+const queryTaskNode = builder.addHTTPRequestNode('查询任务', '/api/task/status', 'GET');
+const intentNode = builder.addIntentRecognitionNode('判断完成');
+
+// 结果处理
+const processNode = builder.addCodeNode('结果处理');
+builder.addEndNode([{ key: 'output', name: '输出', dataType: 'String' }]);
 
 // 建立连接
 builder.connect(1001, conditionNode.id);
-builder.connect(conditionNode.id, errorNode.id, 'IF', { firstArg: { bindValue: 'fileSize' }, compareType: 'GREATER_THAN', secondArg: { bindValue: '100000000' } });
+builder.connect(conditionNode.id, errorNode.id, 'IF', {
+  firstArg: { bindValue: 'input' },
+  compareType: 'EQUAL',
+  secondArg: { bindValue: 'error' }
+});
 builder.connect(conditionNode.id, createTaskNode.id);
 builder.connect(createTaskNode.id, loopNode.id);
-builder.connect(loopNode.id, queryNode.id);
-builder.connect(queryNode.id, intentNode.id);
-builder.connect(intentNode.id, extractNode.id, 'IF', { firstArg: { bindValue: 'complete' }, compareType: 'EQUAL', secondArg: { bindValue: 'true' } });
+builder.connect(loopNode.id, queryTaskNode.id);
+builder.connect(queryTaskNode.id, intentNode.id);
+builder.connect(intentNode.id, processNode.id, 'IF', {
+  firstArg: { bindValue: 'complete' },
+  compareType: 'EQUAL',
+  secondArg: { bindValue: 'true' }
+});
 builder.connect(intentNode.id, loopNode.id, 'ELSE');
-builder.connect(extractNode.id, 1002);
+builder.connect(processNode.id, 1002);
 
 const config = builder.toSavePayload();
 ```
@@ -253,6 +262,8 @@ generateHtmlPage(title, operations, options)
 
 ⚠️ **连接顺序**: 先创建所有节点，再建立连接关系
 
+⚠️ **轮询模式**: 循环内需要包含暂停节点避免 API 限流
+
 ---
 
 ## 参考资源
@@ -260,4 +271,4 @@ generateHtmlPage(title, operations, options)
 - **实现指南**: `IMPLEMENTATION_GUIDE.md`
 - **快速参考**: `QUICK_REFERENCE.md`
 - **节点目录**: `references/node-catalog.md`
-- **工作流示例**: [PDF内容同步提取](https://testagent.xspaceagi.com/space/752/workflow/1287)
+- **模式示例**: 参考异步任务轮询模式的节点配置
