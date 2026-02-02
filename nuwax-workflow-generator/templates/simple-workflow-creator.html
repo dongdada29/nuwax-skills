@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nuwax 工作流创建器</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      padding: 32px;
+    }
+    h1 {
+      color: #2d3748;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      color: #718096;
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+    .info-box {
+      background: #ebf8ff;
+      border-left: 4px solid #4299e1;
+      padding: 16px;
+      border-radius: 6px;
+      margin-bottom: 24px;
+      font-size: 14px;
+      color: #2c5282;
+    }
+    .status {
+      padding: 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      font-weight: 500;
+    }
+    .status.pending {
+      background: #fef5e7;
+      color: #744210;
+    }
+    .status.success {
+      background: #d5f4e6;
+      color: #22543d;
+    }
+    .status.error {
+      background: #fed7d7;
+      color: #742a2a;
+    }
+    .step {
+      margin-bottom: 12px;
+      padding: 12px;
+      background: #f7fafc;
+      border-left: 3px solid #cbd5e0;
+      border-radius: 4px;
+    }
+    .step.success {
+      border-left-color: #48bb78;
+    }
+    .step.error {
+      border-left-color: #f56565;
+    }
+    .step-name {
+      font-weight: 600;
+      color: #2d3748;
+    }
+    .step-status {
+      font-size: 14px;
+      color: #718096;
+      margin-top: 4px;
+    }
+    pre {
+      background: #1a202c;
+      color: #48bb78;
+      border-radius: 8px;
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.5;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .btn {
+      background: #4299e1;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-top: 12px;
+    }
+    .btn:hover {
+      background: #3182ce;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🚀 Nuwax 工作流创建器</h1>
+    <p class="subtitle">自动创建工作流配置</p>
+
+    <div class="info-box">
+      📌 <strong>使用说明:</strong> 确保您已登录 Nuwax 网站。此页面将自动创建工作流。
+      <br>✅ 所有请求自动携带您的登录 Cookie。
+    </div>
+
+    <div id="status" class="status pending">
+      ⏳ 正在初始化...
+    </div>
+
+    <div id="steps"></div>
+
+    <div id="result" style="display:none;">
+      <h3 style="margin-bottom:12px;">📋 执行结果</h3>
+      <pre id="result-content"></pre>
+      <button class="btn" onclick="copyResult()">📋 复制结果</button>
+    </div>
+  </div>
+
+  <script>
+    const CONFIG = {
+      baseURL: window.location.origin,
+      spaceId: 752,  // 由智能体动态设置
+      name: '工作流名称',  // 由智能体动态设置
+      description: '工作流描述',  // 由智能体动态设置
+      icon: ''
+    };
+
+    const statusEl = document.getElementById('status');
+    const stepsEl = document.getElementById('steps');
+    const resultEl = document.getElementById('result');
+    const resultContentEl = document.getElementById('result-content');
+
+    const results = [];
+
+    async function executeRequests() {
+      statusEl.textContent = '🔄 正在执行...';
+      statusEl.className = 'status pending';
+
+      try {
+        // Step 1: 创建工作流
+        addStep('create', '创建工作流', `创建 "${CONFIG.name}"`, 'pending');
+
+        const response = await fetch(CONFIG.baseURL + '/api/workflow/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            spaceId: CONFIG.spaceId,
+            name: CONFIG.name,
+            description: CONFIG.description,
+            icon: CONFIG.icon
+          }),
+          credentials: 'include'
+        });
+
+        const data = await response.json();
+
+        if (data.code === '0000' || data.code === 200) {
+          const workflowId = data.data || data.data?.id;
+          updateStep('create', 'success', `创建成功，ID: ${workflowId}`);
+          results.push({
+            step: '创建工作流',
+            status: 'success',
+            workflowId: workflowId,
+            data: data
+          });
+
+          showResults(workflowId);
+        } else {
+          updateStep('create', 'error', data.message || '创建失败');
+          results.push({
+            step: '创建工作流',
+            status: 'error',
+            error: data.message
+          });
+          showResults(null);
+        }
+
+      } catch (error) {
+        updateStep('create', 'error', error.message);
+        results.push({
+          step: '创建工作流',
+          status: 'error',
+          error: error.message
+        });
+        showResults(null);
+      }
+    }
+
+    function addStep(id, name, description, status) {
+      const stepEl = document.createElement('div');
+      stepEl.id = id;
+      stepEl.className = 'step';
+      stepEl.innerHTML = `
+        <div class="step-name">${name}</div>
+        <div class="step-status">${description}</div>
+      `;
+      stepsEl.appendChild(stepEl);
+    }
+
+    function updateStep(id, status, message) {
+      const stepEl = document.getElementById(id);
+      if (stepEl) {
+        const statusEl = stepEl.querySelector('.step-status');
+        statusEl.innerHTML = `${status === 'success' ? '✅' : '❌'} ${message}`;
+        stepEl.className = `step ${status}`;
+      }
+    }
+
+    function showResults(workflowId) {
+      if (workflowId) {
+        statusEl.textContent = `✅ 创建成功！Workflow ID: ${workflowId}`;
+        statusEl.className = 'status success';
+      } else {
+        statusEl.textContent = '❌ 创建失败';
+        statusEl.className = 'status error';
+      }
+
+      resultContentEl.textContent = JSON.stringify(results, null, 2);
+      resultEl.style.display = 'block';
+    }
+
+    function copyResult() {
+      const text = resultContentEl.textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        alert('✅ 结果已复制到剪贴板！\n\n请粘贴返回给智能体');
+      });
+    }
+
+    // 自动执行
+    window.addEventListener('DOMContentLoaded', () => {
+      setTimeout(executeRequests, 500);
+    });
+  </script>
+</body>
+</html>

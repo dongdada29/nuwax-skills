@@ -334,41 +334,39 @@ description: "基于知识库的智能问答工作流"
 
 ## 📋 使用流程
 
-### 方式 1: 从零创建工作流
+### 方式 1: 从零创建工作流（推荐）
 
 ```markdown
-1. 使用 workflow.createWorkflow 创建工作流
-   - 输入: spaceId, name, description
-   - 获取: workflowId, startNodeId, endNodeId
+1. 向用户询问必要信息
+   - 工作空间 ID (spaceId) - 必填
+   - 工作流名称 (name) - 必填
+   - 工作流描述 (description) - 可选
 
-2. 使用 node.createNodeConfig 创建中间节点
-   - 根据需求选择节点类型 (LLM/Knowledge/Code 等)
-   - 生成带唯一 ID 的节点配置
+2. 使用 workflowBuilder 创建工作流配置
+   - 参考 utils/workflowBuilder.ts 中的 WorkflowBuilder 类
+   - 使用 addStartNode, addNode, addEndNode 等方法
+   - 使用 connect 方法建立节点连接
 
-3. 使用 connection.connectNodes 建立连接
-   - Start → 第一个节点
-   - 节点之间按流程连接
-   - 最后一个节点 → End
+3. 生成浏览器执行工具
+   - 使用 utils/browserExecutor.ts 中的 generateHtmlPage
+   - 生成包含 API 请求序列的 HTML
+   - 使用 Write 工具保存为 .html 文件
 
-4. 使用 workflow.saveWorkflow 保存
-   - 组装完整配置
-   - 调用保存接口
+4. 提供执行说明
+   - 告知用户在已登录的 Nuwax 网站打开 HTML
+   - 用户执行后返回结果
+   - 根据返回的 workflowId 提供预览链接
 
-5. (可选) 使用 workflow.testExecute 测试
-
-6. (可选) 使用 workflow.publishWorkflow 发布
+5. 完成后提供工作流预览链接
+   - 格式: /space/{spaceId}/workflow/{workflowId}
 ```
 
-### 方式 2: 根据需求自动生成
+### 方式 2: 直接使用 API（需认证）
 
 ```markdown
-1. 使用 workflowBuilder.buildFromPrompt
-   - 输入: spaceId, name, prompt
-   - 输出: 完整工作流配置 + 执行脚本
+⚠️ 注意：智能体环境无登录状态，无法直接调用 API
 
-2. 用户执行生成的脚本
-
-3. 返回工作流预览链接
+如需直接调用，请先生成浏览器执行工具（方式 1）
 ```
 
 ---
@@ -377,11 +375,23 @@ description: "基于知识库的智能问答工作流"
 
 | 文件 | 读取时机 |
 |------|----------|
+| `IMPLEMENTATION_GUIDE.md` | **首先阅读** - 了解如何正确使用本技能 |
 | `references/node-catalog.md` | 需要了解特定节点配置时 |
 | `references/workflow-patterns.md` | 需要参考常见模式时 |
 | `references/data-structures.md` | 需要了解数据结构细节时 |
 | `references/api-integration.md` | 需要查看 API 详情时 |
 | `examples/*.json` | 需要完整示例参考时 |
+
+## ⚠️ 重要提示
+
+**在使用本技能之前，请先阅读 `IMPLEMENTATION_GUIDE.md`**
+
+该指南提供了：
+- 标准工作流程
+- 代码示例
+- 常见节点创建方法
+- 错误处理建议
+- 调试技巧
 
 ---
 
