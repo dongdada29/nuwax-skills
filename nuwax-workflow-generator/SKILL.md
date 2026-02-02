@@ -1,449 +1,263 @@
 ---
 name: nuwax-workflow-generator
-description: 根据用户需求创建和编辑 Nuwax V3 工作流。提供完整的工作流生命周期管理，包括创建工作流、添加节点、配置连接、保存发布和测试执行。
-allowed-tools: Read, Write, Edit, Glob, Grep, WebSearch
+version: 2.0.0
+description: 专业的 Nuwax V3 工作流生成技能。支持创建、编辑和管理复杂工作流，具备完整的节点配置、连接管理、条件分支、循环控制等能力。
+homepage: https://testagent.xspaceagi.com
+metadata: {
+  "nodes": ["Start", "End", "LLM", "Code", "Condition", "IntentRecognition", "Loop", "HTTPRequest", "Knowledge", "DocumentExtraction"],
+  "patterns": ["sequential", "conditional", "loop", "parallel"],
+  "workflow_examples": ["https://testagent.xspaceagi.com/space/752/workflow/1287"]
+}
 ---
 
-# Nuwax Workflow Generator - 工作流生成技能
+# Nuwax Workflow Generator
 
-> 智能体专用技能，用于创建、编辑和管理 Nuwax V3 工作流
+> 专业的智能体工作流生成技能
+
+## 快速开始
+
+```bash
+# 1. 获取工作流信息
+spaceId: 752
+workflowName: "PDF内容同步提取"
+description: "智能文档解析工作流"
+
+# 2. 使用 WorkflowBuilder 创建
+# 参考: nuwax-workflow-generator/utils/workflowBuilder.ts
+
+# 3. 生成执行脚本
+# 参考: nuwax-workflow-generator/utils/browserExecutor.ts
+```
+
+**工作流示例**: [PDF内容同步提取](https://testagent.xspaceagi.com/space/752/workflow/1287)
+
+---
 
 ## 核心能力
 
-1. **工作流生命周期管理**: 创建、编辑、保存、发布、测试
-2. **节点配置生成**: 根据需求生成 26 种节点的完整配置
-3. **连接关系管理**: 自动计算和维护节点的 nextNodeIds
-4. **执行脚本生成**: 生成浏览器执行工具完成 API 调用
+| 能力 | 描述 |
+|------|------|
+| **工作流生命周期** | 创建、编辑、保存、发布、测试执行 |
+| **节点配置** | 26种节点类型，自动生成配置 |
+| **连接管理** | 自动维护 nextNodeIds 依赖关系 |
+| **条件分支** | IF/ELSE_IF/ELSE 逻辑处理 |
+| **循环控制** | 支持 UNTIL/WHILE/FOR 循环模式 |
+| **脚本生成** | 生成浏览器可执行 HTML |
 
 ---
 
-## � 可用工具
+## Skill Files
 
-### 工作流管理工具
-
-#### `workflow.createWorkflow`
-
-创建新工作流并获取 workflowId。
-
-**参数**:
-```typescript
-{
-  spaceId: number,      // 工作空间 ID (必填)
-  name: string,         // 工作流名称 (必填)
-  description: string,  // 工作流描述 (可选)
-}
-```
-
-**返回**:
-```typescript
-{
-  workflowId: number,   // 新创建的工作流 ID
-  startNodeId: number,  // 系统自动创建的 Start 节点 ID
-  endNodeId: number,    // 系统自动创建的 End 节点 ID
-}
-```
-
-**示例**:
-```
-workspace_id: 123
-name: "智能客服助手"
-description: "基于知识库的智能问答工作流"
-```
+| File | URL |
+|------|-----|
+| **SKILL.md** (this file) | `nuwax-workflow-generator/SKILL.md` |
+| **IMPLEMENTATION_GUIDE.md** | `nuwax-workflow-generator/IMPLEMENTATION_GUIDE.md` |
+| **QUICK_REFERENCE.md** | `nuwax-workflow-generator/QUICK_REFERENCE.md` |
+| **package.json** | `nuwax-workflow-generator/package.json` |
 
 ---
 
-#### `workflow.getWorkflowDetails`
+## 工作流模式参考
 
-获取工作流详情，包括所有节点和配置。
+### 模式 1: 顺序执行（线性流程）
 
-**参数**:
-```typescript
-{
-  workflowId: number,   // 工作流 ID (必填)
-}
+```
+Start → Node1 → Node2 → End
 ```
 
-**返回**:
-```typescript
-{
-  id: number,
-  name: string,
-  spaceId: number,
-  nodes: ChildNode[],   // 所有中间节点
-  startNode: ChildNode, // 开始节点
-  endNode?: ChildNode,  // 结束节点
-}
+**适用场景**: 简单的单步骤任务
+
+### 模式 2: 条件分支（PDF工作流模式）
+
+```
+Start → [fileSize > 100MB?] ─→ True ─→ 错误提示 → End
+                │
+                False
+                ↓
+        创建解析任务 → 循环查询 → [完成?] ─→ True ─→ 提取结果 → End
+                                        │
+                                        False
+                                        ↓
+                                    暂停3秒 → 返回循环
 ```
 
----
+**关键元素**:
+- `Condition` 节点: 条件判断 (`fileSize > 100000000`)
+- `Loop` 节点: 轮询机制 (`查询PDF解析任务状态`)
+- `IntentRecognition` 节点: 状态判断 (`complete = true`)
+- `DocumentExtraction` 节点: 结果提取
 
-#### `workflow.saveWorkflow`
+### 模式 3: 循环处理
 
-保存工作流配置（全量更新）。
-
-**参数**:
-```typescript
-{
-  workflowId: number,
-  name?: string,
-  description?: string,
-  nodes: ChildNode[],   // 所有节点
-  startNode: ChildNode,
-  endNode: ChildNode,
-}
+```
+Start → Loop → [条件判断] ─→ True ─→ 处理节点 → 下一轮
+                    │
+                    False
+                    ↓
+                  End
 ```
 
-**返回**: `{ success: boolean, message: string }`
+### 模式 4: 变量聚合
 
----
-
-#### `workflow.publishWorkflow`
-
-发布工作流。
-
-**参数**:
-```typescript
-{
-  workflowId: number,
-  scope: "PUBLIC" | "PRIVATE" | "PROTECTED",
-}
+```
+Start → [Node1, Node2, Node3] → VariableAggregation → End
 ```
 
 ---
 
-#### `workflow.testExecute`
-
-测试执行工作流。
-
-**参数**:
-```typescript
-{
-  workflowId: number,
-  params?: Record<string, any>,  // 输入参数
-}
-```
-
----
-
-### 节点配置工具
-
-#### `node.createNodeConfig`
-
-根据节点类型生成默认配置。
-
-**参数**:
-```typescript
-{
-  type: NodeType,       // 节点类型 (必填)
-  name?: string,        // 节点名称 (可选)
-  x?: number,           // X 坐标 (默认: 100)
-  y?: number,           // Y 坐标 (默认: 100)
-  options?: object,     // 类型特定配置
-}
-```
-
-**支持的节点类型**:
-- `Start` - 开始节点
-- `End` - 结束节点
-- `LLM` - 大模型节点
-- `Code` - 代码节点
-- `Condition` - 条件分支节点
-- `IntentRecognition` - 意图识别节点
-- `Loop` - 循环节点
-- `QA` - 问答节点
-- `Variable` - 变量节点
-- `VariableAggregation` - 变量聚合节点
-- `Knowledge` - 知识库节点
-- `HTTPRequest` - HTTP 请求节点
-- `Plugin` - 插件节点
-- `DocumentExtraction` - 文档提取节点
-- 以及更多...
-
-**返回**:
-```typescript
-{
-  id: number,           // 生成的唯一 ID
-  name: string,
-  type: string,
-  workflowId: number,
-  nextNodeIds: number[],
-  nodeConfig: {
-    extension: { x, y },
-    inputArgs?: [...],
-    outputArgs?: [...],
-    // 类型特定配置...
-  }
-}
-```
-
----
-
-#### `node.updateNodeConfig`
-
-更新现有节点的配置。
-
-**参数**:
-```typescript
-{
-  nodeId: number,
-  updates: Partial<NodeConfig>,
-}
-```
-
----
-
-#### `node.deleteNode`
-
-删除节点并清理相关连接。
-
-**参数**:
-```typescript
-{
-  nodeId: number,
-}
-```
-
----
-
-### 连接管理工具
-
-#### `connection.connectNodes`
-
-建立两个节点之间的连接。
-
-**参数**:
-```typescript
-{
-  sourceNodeId: number,
-  targetNodeId: number,
-}
-```
-
-**返回**: 更新后的节点配置
-
----
-
-#### `connection.disconnectNodes`
-
-断开两个节点之间的连接。
-
-**参数**:
-```typescript
-{
-  sourceNodeId: number,
-  targetNodeId: number,
-}
-```
-
----
-
-#### `connection.createConditionBranch`
-
-为条件节点创建分支连接。
-
-**参数**:
-```typescript
-{
-  conditionNodeId: number,
-  branchType: "IF" | "ELSE_IF" | "ELSE",
-  targetNodeId: number,
-  condition?: {           // IF/ELSE_IF 需要条件
-    firstArg: { bindValue: string },
-    compareType: "EQUAL" | "NOT_EQUAL" | "CONTAINS" | etc,
-    secondArg: { bindValue: string },
-  },
-}
-```
-
----
-
-### 工作流构建工具
-
-#### `workflowBuilder.buildFromPrompt`
-
-根据自然语言需求构建完整工作流。
-
-**参数**:
-```typescript
-{
-  spaceId: number,
-  name: string,
-  description: string,
-  prompt: string,        // 自然语言需求描述
-}
-```
-
-**返回**:
-```typescript
-{
-  workflowConfig: {
-    workflowId: number,
-    nodes: ChildNode[],
-    connections: { [nodeId]: number[] },
-  },
-  executionScript: string,  // 可执行的浏览器脚本
-}
-```
-
----
-
-#### `workflowBuilder.addNodeToWorkflow`
-
-向现有工作流添加节点并建立连接。
-
-**参数**:
-```typescript
-{
-  workflowId: number,
-  nodeType: NodeType,
-  nodeName: string,
-  position: { x: number, y: number },
-  connectFrom?: number,     // 从哪个节点连接过来
-}
-```
-
----
-
-### 脚本生成工具
-
-#### `script.generateExecutionScript`
-
-生成浏览器执行脚本。
-
-**参数**:
-```typescript
-{
-  workflowId: number,
-  spaceId: number,
-  operations: Array<{
-    type: "addNode" | "updateNode" | "connect" | "save",
-    params: object,
-  }>,
-}
-```
-
-**返回**:
-```typescript
-{
-  html: string,    // 可在浏览器中执行的 HTML
-  curl: string[],  // 等效的 cURL 命令
-}
-```
-
----
-
-## 📋 使用流程
-
-### 方式 1: 从零创建工作流（推荐）
-
-```markdown
-1. 向用户询问必要信息
-   - 工作空间 ID (spaceId) - 必填
-   - 工作流名称 (name) - 必填
-   - 工作流描述 (description) - 可选
-
-2. 使用 workflowBuilder 创建工作流配置
-   - 参考 utils/workflowBuilder.ts 中的 WorkflowBuilder 类
-   - 使用 addStartNode, addNode, addEndNode 等方法
-   - 使用 connect 方法建立节点连接
-
-3. 生成浏览器执行工具
-   - 使用 utils/browserExecutor.ts 中的 generateHtmlPage
-   - 生成包含 API 请求序列的 HTML
-   - 使用 Write 工具保存为 .html 文件
-
-4. 提供执行说明
-   - 告知用户在已登录的 Nuwax 网站打开 HTML
-   - 用户执行后返回结果
-   - 根据返回的 workflowId 提供预览链接
-
-5. 完成后提供工作流预览链接
-   - 格式: /space/{spaceId}/workflow/{workflowId}
-```
-
-### 方式 2: 直接使用 API（需认证）
-
-```markdown
-⚠️ 注意：智能体环境无登录状态，无法直接调用 API
-
-如需直接调用，请先生成浏览器执行工具（方式 1）
-```
-
----
-
-## 📦 文件读取规则
-
-| 文件 | 读取时机 |
-|------|----------|
-| `IMPLEMENTATION_GUIDE.md` | **首先阅读** - 了解如何正确使用本技能 |
-| `references/node-catalog.md` | 需要了解特定节点配置时 |
-| `references/workflow-patterns.md` | 需要参考常见模式时 |
-| `references/data-structures.md` | 需要了解数据结构细节时 |
-| `references/api-integration.md` | 需要查看 API 详情时 |
-| `examples/*.json` | 需要完整示例参考时 |
-
-## ⚠️ 重要提示
-
-**在使用本技能之前，请先阅读 `IMPLEMENTATION_GUIDE.md`**
-
-该指南提供了：
-- 标准工作流程
-- 代码示例
-- 常见节点创建方法
-- 错误处理建议
-- 调试技巧
-
----
-
-## � 节点类型速查
+## 节点类型速查
 
 ### 核心节点
 
 | 类型 | 用途 | 关键配置 |
 |------|------|----------|
-| `Start` | 入口 | `inputArgs` 定义输入参数 |
-| `End` | 出口 | `outputArgs` 定义返回值 |
-| `LLM` | AI 调用 | `modelId`, `skillComponentConfigs` |
-| `Knowledge` | 知识库 | `knowledgeBaseConfigs`, `searchStrategy` |
+| `Start` | 入口点 | `inputArgs` 定义输入参数 |
+| `End` | 出口点 | `outputArgs` 定义返回值 |
+| `LLM` | AI 推理 | `modelId`, `skillComponentConfigs` |
+| `Code` | 代码执行 | `inputArgs`, `outputArgs` |
 
-### 分支逻辑
+### 逻辑控制
 
 | 类型 | 用途 | 关键配置 |
 |------|------|----------|
 | `Condition` | 条件分支 | `conditionBranchConfigs` |
-| `IntentRecognition` | 意图识别 | `intentConfigs` |
+| `IntentRecognition` | 意图/状态识别 | `intentConfigs` |
+| `Loop` | 循环控制 | `loopConfig` |
 
 ### 数据处理
 
 | 类型 | 用途 | 关键配置 |
 |------|------|----------|
-| `Code` | 代码执行 | `inputArgs`, `outputArgs` |
-| `Variable` | 变量操作 | `configType` |
+| `Variable` | 变量操作 | `configType` (SET/GET/DELETE) |
 | `VariableAggregation` | 变量聚合 | `aggregationStrategy` |
 
 ### 外部集成
 
 | 类型 | 用途 | 关键配置 |
 |------|------|----------|
-| `HTTPRequest` | HTTP 调用 | URL, method, headers |
-| `Plugin` | 插件调用 | 插件 ID |
-| `MCP` | MCP 服务 | MCP 配置 |
+| `HTTPRequest` | HTTP 调用 | URL, method, headers, body |
+| `Knowledge` | 知识库 | `knowledgeBaseConfigs` |
+| `DocumentExtraction` | 文档提取 | `extractionType` |
+| `Plugin` | 插件 | `pluginId` |
+| `MCP` | MCP 服务 | `mcpConfig` |
 
 ---
 
-## � 最佳实践
+## 使用流程
 
-1. **始终使用系统工具**: 不要手动生成节点 ID，使用 `node.createNodeConfig`
-2. **先创建后连接**: 先创建所有节点，再建立连接关系
-3. **保存前验证**: 确保所有 `nextNodeIds` 指向有效的节点
-4. **使用浏览器执行**: 认证问题通过生成浏览器脚本解决
-5. **提供预览链接**: 保存成功后返回工作流编辑器链接
+### 标准流程
+
+```markdown
+1. **收集信息**
+   - spaceId (必填)
+   - 工作流名称 (必填)
+   - 描述 (可选)
+
+2. **设计工作流**
+   - 参考 IMPLEMENTATION_GUIDE.md
+   - 使用 WorkflowBuilder 构建
+   - 定义节点和连接
+
+3. **生成执行脚本**
+   - 使用 browserExecutor 生成 HTML
+   - 保存为 .html 文件
+
+4. **用户执行**
+   - 用户在已登录状态打开 HTML
+   - 返回执行结果
+
+5. **完成**
+   - 解析 workflowId
+   - 提供预览链接
+```
+
+### 示例: 创建 PDF 解析工作流
+
+```typescript
+import { WorkflowBuilder } from './utils/workflowBuilder';
+
+const builder = new WorkflowBuilder(0, 752, 'PDF内容同步提取', '智能文档解析');
+
+// Start 节点
+builder.addStartNode([
+  { key: 'fileUrl', name: '文件URL', dataType: 'String' },
+  { key: 'fileSize', name: '文件大小', dataType: 'Number' }
+]);
+
+// 条件分支: 检查文件大小
+const conditionNode = builder.addConditionNode('文件大小检查');
+const errorNode = builder.addCodeNode('错误提示');
+const createTaskNode = builder.addHTTPRequestNode('创建PDF解析任务');
+
+// 循环: 查询任务状态
+const loopNode = builder.addLoopNode('轮询解析状态');
+const queryNode = builder.addHTTPRequestNode('查询PDF解析任务状态');
+const intentNode = builder.addIntentRecognitionNode('判断是否解析完成');
+
+// 获取结果
+const extractNode = builder.addDocumentExtractionNode('文档提取');
+builder.addEndNode([{ key: 'result', name: '解析结果', dataType: 'String' }]);
+
+// 建立连接
+builder.connect(1001, conditionNode.id);
+builder.connect(conditionNode.id, errorNode.id, 'IF', { firstArg: { bindValue: 'fileSize' }, compareType: 'GREATER_THAN', secondArg: { bindValue: '100000000' } });
+builder.connect(conditionNode.id, createTaskNode.id);
+builder.connect(createTaskNode.id, loopNode.id);
+builder.connect(loopNode.id, queryNode.id);
+builder.connect(queryNode.id, intentNode.id);
+builder.connect(intentNode.id, extractNode.id, 'IF', { firstArg: { bindValue: 'complete' }, compareType: 'EQUAL', secondArg: { bindValue: 'true' } });
+builder.connect(intentNode.id, loopNode.id, 'ELSE');
+builder.connect(extractNode.id, 1002);
+
+const config = builder.toSavePayload();
+```
 
 ---
 
-## 🔗 相关资源
+## 工具函数
 
+### WorkflowBuilder
+
+```typescript
+// 基础方法
+new WorkflowBuilder(workflowId, spaceId, name, description)
+
+// 节点添加
+.addStartNode(inputArgs)
+.addEndNode(outputArgs)
+.addLLMNode(name, modelId, prompt)
+.addCodeNode(name, inputs, outputs)
+.addConditionNode(name)
+.addLoopNode(name, loopType)
+.addHTTPRequestNode(name, url, method)
+.addKnowledgeNode(name, kbId)
+.addDocumentExtractionNode(name, type)
+
+// 连接方法
+.connect(sourceId, targetId, branchType?, condition?)
+```
+
+### BrowserExecutor
+
+```typescript
+generateHtmlPage(title, operations, options)
+```
+
+---
+
+## 重要提示
+
+⚠️ **认证说明**: 智能体环境无登录状态，必须生成浏览器执行工具
+
+⚠️ **节点 ID**: Start=1001, End=1002，由系统自动分配
+
+⚠️ **连接顺序**: 先创建所有节点，再建立连接关系
+
+---
+
+## 参考资源
+
+- **实现指南**: `IMPLEMENTATION_GUIDE.md`
+- **快速参考**: `QUICK_REFERENCE.md`
 - **节点目录**: `references/node-catalog.md`
-- **工作流模式**: `references/workflow-patterns.md`
-- **数据结构**: `references/data-structures.md`
-- **API 集成**: `references/api-integration.md`
+- **工作流示例**: [PDF内容同步提取](https://testagent.xspaceagi.com/space/752/workflow/1287)

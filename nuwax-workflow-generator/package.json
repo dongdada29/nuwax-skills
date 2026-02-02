@@ -1,0 +1,34 @@
+{
+  "name": "nuwax-workflow-generator",
+  "version": "2.0.0",
+  "description": "专业的 Nuwax V3 工作流生成技能",
+  "main": "SKILL.md",
+  "homepage": "https://testagent.xspaceagi.com",
+  "metadata": {
+    "nodes": [
+      "Start",
+      "End",
+      "LLM",
+      "Code",
+      "Condition",
+      "IntentRecognition",
+      "Loop",
+      "HTTPRequest",
+      "Knowledge",
+      "DocumentExtraction"
+    ],
+    "patterns": [
+      "sequential",
+      "conditional",
+      "loop",
+      "parallel"
+    ],
+    "workflow_examples": [
+      "https://testagent.xspaceagi.com/space/752/workflow/1287"
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dongdada29/nuwax-skills"
+  }
+}
