@@ -1,30 +1,25 @@
 ---
 name: nuwax-workflow-generator
-version: 2.0.0
-description: 专业的 Nuwax V3 工作流生成技能。支持创建、编辑和管理复杂工作流，具备完整的节点配置、连接管理、条件分支、循环控制等能力。
+version: 3.0.0
+description: Nuwax V3 工作流生成技能。根据用户需求生成完整的工作流 JSON 配置，通过 API 导入平台。
 metadata: {
-  "nodes": ["Start", "End", "LLM", "Code", "Condition", "IntentRecognition", "Loop", "HTTPRequest", "Knowledge", "DocumentExtraction"],
+  "nodes": ["Start", "End", "LLM", "Code", "Condition", "IntentRecognition", "Loop", "HTTPRequest", "Knowledge", "DocumentExtraction", "MCP", "Agent"],
   "patterns": ["sequential", "conditional", "loop", "parallel"]
 }
 ---
 
 # Nuwax Workflow Generator
 
-> 专业的智能体工作流生成技能
+> 根据用户需求生成工作流 JSON，通过 API 导入 Nuwax 平台
 
 ## 快速开始
 
-```bash
-# 1. 获取工作流信息
-spaceId: 你的工作空间ID
-workflowName: "工作流名称"
-description: "工作流描述"
-
-# 2. 使用 WorkflowBuilder 创建
-# 参考: nuwax-workflow-generator/utils/workflowBuilder.ts
-
-# 3. 生成执行脚本
-# 参考: nuwax-workflow-generator/utils/browserExecutor.ts
+```
+1. 收集信息：spaceId、工作流名称、描述
+2. 设计工作流：确定节点类型和连接关系
+3. 生成 JSON：参考 references/workflow-json-examples.md
+4. 调用 API：POST /api/workflow/save
+5. 返回结果：提供 workflowId 和预览链接
 ```
 
 ---
@@ -33,74 +28,54 @@ description: "工作流描述"
 
 | 能力 | 描述 |
 |------|------|
-| **工作流生命周期** | 创建、编辑、保存、发布、测试执行 |
-| **节点配置** | 26种节点类型，自动生成配置 |
-| **连接管理** | 自动维护 nextNodeIds 依赖关系 |
+| **工作流设计** | 根据需求设计节点和连接 |
+| **JSON 生成** | 生成符合 IgetDetails 结构的 JSON |
+| **API 导入** | 通过 POST /api/workflow/save 导入平台 |
+| **节点配置** | 26 种节点类型，自动生成配置 |
 | **条件分支** | IF/ELSE_IF/ELSE 逻辑处理 |
-| **循环控制** | 支持 UNTIL/WHILE/FOR 循环模式 |
-| **脚本生成** | 生成浏览器可执行 HTML |
+| **循环控制** | 支持 ARRAY_LOOP/SPECIFY_TIMES_LOOP |
 
 ---
 
-## Skill Files
+## 文档结构
 
-| File | Description |
-|------|-------------|
-| **SKILL.md** (this file) | 技能主文件 |
-| **IMPLEMENTATION_GUIDE.md** | 完整实现指南 |
-| **QUICK_REFERENCE.md** | 快速参考卡片 |
-| **package.json** | 元数据配置 |
+| 文件 | 说明 |
+|------|------|
+| **SKILL.md** | 技能主文件（本文件） |
+| **IMPLEMENTATION_GUIDE.md** | 实现指南 |
+| **references/data-structures.md** | 数据结构定义（IgetDetails、ChildNode 等） |
+| **references/workflow-json-examples.md** | 完整 JSON 示例 |
+| **references/node-catalog.md** | 节点类型目录 |
+| **references/workflow-patterns.md** | 工作流模式 |
 
 ---
 
-## 工作流模式参考
+## 工作流模式
 
-### 模式 1: 顺序执行（线性流程）
+### 模式 1：顺序执行
 
 ```
 Start → Node1 → Node2 → End
 ```
 
-**适用场景**: 简单的单步骤任务
-
-### 模式 2: 条件分支（异步任务轮询模式）
+### 模式 2：条件分支
 
 ```
-Start → [条件判断] ─→ True ─→ 错误处理 → End
+Start → Condition ─→ True ─→ Node1 → End
                 │
                 False
                 ↓
-        异步任务创建 → 循环查询 → [完成检测] ─→ True ─→ 结果处理 → End
-                                            │
-                                            False
-                                            ↓
-                                        暂停等待 → 返回循环
+              Node2 → End
 ```
 
-**节点配置要点**:
-
-| 节点类型 | 配置说明 |
-|----------|----------|
-| `Condition` | 比较类型: EQUAL, GREATER_THAN, LESS_THAN 等 |
-| `HTTPRequest` | POST 创建任务, GET 查询状态 |
-| `IntentRecognition` | 识别返回字段 (如 complete=true) |
-| `Loop` | 配合暂停节点实现轮询 |
-| `DocumentExtraction` | 提取最终解析结果 |
-
-### 模式 3: 循环处理
+### 模式 3：循环处理
 
 ```
-Start → Loop → [条件判断] ─→ True ─→ 处理节点 → 下一轮
-                    │
-                    False
-                    ↓
-                  End
-```
-
-### 模式 4: 变量聚合
-
-```
-Start → [Node1, Node2, Node3] → VariableAggregation → End
+Start → Loop → Node1 → LoopCondition ─→ Continue → Loop
+                              │
+                              Break
+                              ↓
+                            End
 ```
 
 ---
@@ -108,38 +83,28 @@ Start → [Node1, Node2, Node3] → VariableAggregation → End
 ## 节点类型速查
 
 ### 核心节点
-
-| 类型 | 用途 | 关键配置 |
-|------|------|----------|
-| `Start` | 入口点 | `inputArgs` 定义输入参数 |
-| `End` | 出口点 | `outputArgs` 定义返回值 |
-| `LLM` | AI 推理 | `modelId`, `skillComponentConfigs` |
-| `Code` | 代码执行 | `inputArgs`, `outputArgs` |
+| 类型 | 用途 |
+|------|------|
+| `Start` | 入口点，定义输入参数 |
+| `End` | 出口点，定义输出参数 |
+| `LLM` | AI 推理，配置 modelId |
+| `Code` | 代码执行 |
 
 ### 逻辑控制
-
-| 类型 | 用途 | 关键配置 |
-|------|------|----------|
-| `Condition` | 条件分支 | `conditionBranchConfigs` |
-| `IntentRecognition` | 意图/状态识别 | `intentConfigs` |
-| `Loop` | 循环控制 | `loopConfig` |
-
-### 数据处理
-
-| 类型 | 用途 | 关键配置 |
-|------|------|----------|
-| `Variable` | 变量操作 | `configType` (SET/GET/DELETE) |
-| `VariableAggregation` | 变量聚合 | `aggregationStrategy` |
+| 类型 | 用途 |
+|------|------|
+| `Condition` | 条件分支（IF/ELSE_IF/ELSE） |
+| `IntentRecognition` | 意图识别 |
+| `Loop` | 循环（ARRAY_LOOP/SPECIFY_TIMES_LOOP） |
+| `Interval` | 暂停/延时 |
 
 ### 外部集成
-
-| 类型 | 用途 | 关键配置 |
-|------|------|----------|
-| `HTTPRequest` | HTTP 调用 | URL, method, headers, body |
-| `Knowledge` | 知识库 | `knowledgeBaseConfigs` |
-| `DocumentExtraction` | 文档提取 | `extractionType` |
-| `Plugin` | 插件 | `pluginId` |
-| `MCP` | MCP 服务 | `mcpConfig` |
+| 类型 | 用途 |
+|------|------|
+| `HTTPRequest` | HTTP 调用 |
+| `Knowledge` | 知识库检索 |
+| `MCP` | MCP 服务调用 |
+| `Plugin` | 插件调用 |
 
 ---
 
@@ -147,128 +112,62 @@ Start → [Node1, Node2, Node3] → VariableAggregation → End
 
 ### 标准流程
 
-```markdown
-1. **收集信息**
-   - spaceId (必填)
-   - 工作流名称 (必填)
-   - 描述 (可选)
-
-2. **设计工作流**
-   - 参考 IMPLEMENTATION_GUIDE.md
-   - 使用 WorkflowBuilder 构建
-   - 定义节点和连接
-
-3. **生成执行脚本**
-   - 使用 browserExecutor 生成 HTML
-   - 保存为 .html 文件
-
-4. **用户执行**
-   - 用户在已登录状态打开 HTML
-   - 返回执行结果
-
-5. **完成**
-   - 解析 workflowId
-   - 提供预览链接
 ```
+1. 收集信息
+   - spaceId（必填）
+   - 工作流名称（必填）
+   - 描述（可选）
 
-### 示例: 创建异步任务轮询工作流
+2. 设计工作流
+   - 确定节点类型和数量
+   - 设计连接关系
+   - 配置节点参数
 
-```typescript
-import { WorkflowBuilder } from './utils/workflowBuilder';
+3. 生成 JSON
+   - 参考 references/workflow-json-examples.md
+   - 使用 IgetDetails 结构
+   - 确保 nextNodeIds 正确
 
-const builder = new WorkflowBuilder(0, spaceId, '异步任务处理', '智能任务处理');
+4. 调用 API
+   - POST /api/workflow/save
+   - Body: { workflowConfig: IgetDetails }
+   - 解析返回的 workflowId
 
-// Start 节点
-builder.addStartNode([
-  { key: 'input', name: '输入', dataType: 'String' }
-]);
-
-// 条件分支节点
-const conditionNode = builder.addConditionNode('条件检查');
-const errorNode = builder.addCodeNode('错误处理');
-
-// 异步任务节点
-const createTaskNode = builder.addHTTPRequestNode('创建任务', '/api/task', 'POST');
-
-// 循环查询节点
-const loopNode = builder.addLoopNode('轮询状态');
-const queryTaskNode = builder.addHTTPRequestNode('查询任务', '/api/task/status', 'GET');
-const intentNode = builder.addIntentRecognitionNode('判断完成');
-
-// 结果处理
-const processNode = builder.addCodeNode('结果处理');
-builder.addEndNode([{ key: 'output', name: '输出', dataType: 'String' }]);
-
-// 建立连接
-builder.connect(1001, conditionNode.id);
-builder.connect(conditionNode.id, errorNode.id, 'IF', {
-  firstArg: { bindValue: 'input' },
-  compareType: 'EQUAL',
-  secondArg: { bindValue: 'error' }
-});
-builder.connect(conditionNode.id, createTaskNode.id);
-builder.connect(createTaskNode.id, loopNode.id);
-builder.connect(loopNode.id, queryTaskNode.id);
-builder.connect(queryTaskNode.id, intentNode.id);
-builder.connect(intentNode.id, processNode.id, 'IF', {
-  firstArg: { bindValue: 'complete' },
-  compareType: 'EQUAL',
-  secondArg: { bindValue: 'true' }
-});
-builder.connect(intentNode.id, loopNode.id, 'ELSE');
-builder.connect(processNode.id, 1002);
-
-const config = builder.toSavePayload();
+5. 返回结果
+   - 提供 workflowId
+   - 提供预览链接：/space/{spaceId}/workflow/{workflowId}
 ```
 
 ---
 
-## 工具函数
+## 关键规则
 
-### WorkflowBuilder
+### 1. ID 分配
+- Start 节点：固定 `1001`
+- End 节点：固定 `1002`
+- 其他节点：从 `1003` 开始递增
 
-```typescript
-// 基础方法
-new WorkflowBuilder(workflowId, spaceId, name, description)
+### 2. 参数引用
+- 格式：`{nodeId}.output.{key}`
+- 示例：`1003.output.answer`
 
-// 节点添加
-.addStartNode(inputArgs)
-.addEndNode(outputArgs)
-.addLLMNode(name, modelId, prompt)
-.addCodeNode(name, inputs, outputs)
-.addConditionNode(name)
-.addLoopNode(name, loopType)
-.addHTTPRequestNode(name, url, method)
-.addKnowledgeNode(name, kbId)
-.addDocumentExtractionNode(name, type)
+### 3. 分支配置
+- Condition 节点：通过 `conditionBranchConfigs[].nextNodeIds`
+- IntentRecognition 节点：通过 `intentConfigs[].nextNodeIds`
 
-// 连接方法
-.connect(sourceId, targetId, branchType?, condition?)
-```
-
-### BrowserExecutor
-
-```typescript
-generateHtmlPage(title, operations, options)
-```
+### 4. API 调用
+- 端点：`POST /api/workflow/save`
+- 认证：通过 MCP token（具体方式待确认）
+- 成功码：`code: '0000'`
 
 ---
 
 ## 重要提示
 
-⚠️ **认证说明**: 智能体环境无登录状态，必须生成浏览器执行工具
+⚠️ **JSON 格式**：必须严格遵循 `IgetDetails` 结构，参考 `references/data-structures.md`
 
-⚠️ **节点 ID**: Start=1001, End=1002，由系统自动分配
+⚠️ **节点 ID**：Start=1001, End=1002，其他从 1003 开始
 
-⚠️ **连接顺序**: 先创建所有节点，再建立连接关系
+⚠️ **连接顺序**：先创建所有节点，再通过 nextNodeIds 建立连接
 
-⚠️ **轮询模式**: 循环内需要包含暂停节点避免 API 限流
-
----
-
-## 参考资源
-
-- **实现指南**: `IMPLEMENTATION_GUIDE.md`
-- **快速参考**: `QUICK_REFERENCE.md`
-- **节点目录**: `references/node-catalog.md`
-- **模式示例**: 参考异步任务轮询模式的节点配置
+⚠️ **参数绑定**：使用 `bindValueType: 'Reference'` + `bindValue: '{nodeId}.output.{key}'` 引用上游输出

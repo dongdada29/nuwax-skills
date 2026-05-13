@@ -1,101 +1,91 @@
 # Nuwax Workflow Generator Skill
 
-This directory contains the `nuwax-workflow-generator` skill.
+> Nuwax V3 工作流生成技能 — 根据需求生成 JSON，通过 API 导入平台
 
-## Overview
+## 概述
 
-The skill enables an Agent to:
+本技能帮助 AI Agent：
+1. 理解用户的工流需求
+2. 生成符合 `IgetDetails` 结构的 JSON
+3. 通过 `POST /api/workflow/save` 导入平台
+4. 返回 workflowId 和预览链接
 
-1.  Understand user requirements for a workflow.
-2.  Generate a valid V3 workflow JSON configuration.
-3.  Use the `workflow-generator` tool to implement the design.
+## 快速开始
 
-## Quick Start
+**For AI Agents**: 阅读 [IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md)！
 
-**For AI Agents**: Read [IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md) first!
+核心流程：
+```
+收集信息 → 设计工作流 → 生成 JSON → 调用 API → 返回结果
+```
 
-This guide provides:
-- Standard workflow procedures
-- Code examples
-- Common node creation methods
-- Error handling suggestions
+## 文档
 
-## Documentation
+**核心文档**：
+- [IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md) — **从这里开始**
+- [SKILL.md](SKILL.md) — 完整技能文档
 
-**Essential Reading:**
-- [IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md) - **Start here!**
-- [SKILL.md](SKILL.md) - Complete skill documentation
+**参考文档**：
+- [references/data-structures.md](references/data-structures.md) — 数据结构定义
+- [references/workflow-json-examples.md](references/workflow-json-examples.md) — JSON 示例
+- [references/node-catalog.md](references/node-catalog.md) — 节点类型
+- [references/workflow-patterns.md](references/workflow-patterns.md) — 工作流模式
+- [references/api-integration.md](references/api-integration.md) — API 调用
 
-**References:**
-- [Node Catalog](references/node-catalog.md) - 26+ node types
-- [Workflow Patterns](references/workflow-patterns.md) - Common patterns
-- [API Integration](references/api-integration.md) - API details
-- [Data Structures](references/data-structures.md) - Type definitions
-
-**Examples:**
-- [examples/](examples/) - Complete workflow examples
-- [templates/](templates/) - HTML execution templates
-
-## Troubleshooting
-
-### Common Issues
-
-**Issue**: JSON parsing error when generating HTML
-- **Solution**: Use `Write` tool with proper content structure
-  ```typescript
-  await Write({
-    content: htmlString,  // Complete HTML as string
-    filePath: 'filename.html'
-  });
-  ```
-
-**Issue**: "Invalid input for tool" error
-- **Solution**: Check that all required parameters are provided
-- **Solution**: Verify parameter types match the tool signature
-
-**Issue**: Workflow creation fails
-- **Solution**: Ensure user provides valid workspace ID
-- **Solution**: Check that user is logged in when opening HTML
-
-**Issue**: Nodes not connecting properly
-- **Solution**: Use `WorkflowBuilder.connect()` after creating all nodes
-- **Solution**: Verify node IDs are correct
-
-## Architecture
+## 架构
 
 ```
 nuwax-workflow-generator/
-├── IMPLEMENTATION_GUIDE.md    # AI agent usage guide
-├── SKILL.md                   # Complete skill documentation
-├── README.md                  # This file
-├── utils/                     # Utility functions
-│   ├── browserExecutor.ts     # Generate HTML/JS scripts
-│   ├── nodeConfigFactory.ts   # Create node configurations
-│   └── workflowBuilder.ts     # Build complete workflows
-├── references/                # Documentation
-│   ├── node-catalog.md
-│   ├── workflow-patterns.md
-│   ├── api-integration.md
-│   └── data-structures.md
-├── examples/                  # Example workflows
+├── SKILL.md                        # 技能主文件
+├── README.md                       # 本文件
+├── IMPLEMENTATION_GUIDE.md         # 实现指南
+├── QUICK_REFERENCE.md              # 快速参考
+├── references/
+│   ├── data-structures.md          # 数据结构定义
+│   ├── workflow-json-examples.md   # JSON 示例
+│   ├── node-catalog.md             # 节点类型
+│   ├── workflow-patterns.md        # 工作流模式
+│   └── api-integration.md          # API 调用
+├── examples/
 │   ├── customer-service.json
 │   ├── data-processing.json
 │   └── ...
-└── templates/                 # HTML templates
-    └── simple-workflow-creator.html
+└── templates/
+    └── simple-workflow-creator.html  # 旧版（仅供参考）
 ```
 
-## Best Practices
+## 核心 API
 
-1. **Always read IMPLEMENTATION_GUIDE.md first** - It contains step-by-step instructions
-2. **Use WorkflowBuilder class** - Don't manually construct JSON
-3. **Generate HTML for API calls** - Agent environment lacks authentication
-4. **Validate user input** - Ensure workspace ID is provided
-5. **Provide clear instructions** - Tell users how to use generated HTML
+```
+POST /api/workflow/save
+Body: { workflowConfig: IgetDetails }
+Response: { code: '0000', data: workflowId }
+```
 
-## Support
+## 最佳实践
 
-For issues or questions:
-1. Check [IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md)
-2. Review [examples/](examples/) for reference
-3. Examine error messages carefully
+1. **先读 IMPLEMENTATION_GUIDE.md** — 包含完整流程
+2. **参考 JSON 示例** — 使用 `workflow-json-examples.md` 作为模板
+3. **严格遵循数据结构** — 使用 `data-structures.md` 确保格式正确
+4. **ID 分配** — Start=1001, End=1002, 其他从 1003 开始
+5. **参数引用** — 使用 `{nodeId}.output.{key}` 格式
+
+## 故障排查
+
+**JSON 格式错误**
+- 检查是否严格遵循 `IgetDetails` 结构
+- 参考 `data-structures.md`
+
+**节点不连接**
+- 检查 `nextNodeIds` 是否正确
+- Condition 节点使用 `conditionBranchConfigs[].nextNodeIds`
+
+**API 返回错误**
+- 检查 `code` 是否为 `'0000'`
+- 检查 spaceId 是否有效
+
+## 版本历史
+
+- **v3.0** — 移除 HTML 执行方案，改为直接调用 API
+- **v2.0** — 添加实现指南和快速参考
+- **v1.0** — 初始版本
